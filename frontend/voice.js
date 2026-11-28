@@ -40,12 +40,21 @@ const Voice = (() => {
   const sampleFor = key => { const v = listVoices().find(x => x.key === key); return v ? SAMPLES[v.lang.slice(0, 2).toLowerCase()] : null; };
 
   /* ---------- النطق ---------- */
+  /* تنظيف النص قبل النطق: لا يُقرأ أي توجيه أو وسم أو عنوان (hook, [يصرخ], (مشهد 1), **markdown**...) */
+  const LABEL = /^\s*(?:[#>*\-•\d.)\s]*)(?:hook|intro|outro|scene|shot|cta|narrator|narration|voice\s*-?over|vo|title|الخطاف|الهوك|مشهد|المشهد|لقطة|المقطع|مقطع|الراوي|راوي|الافتتاحية|المقدمة|مقدمة|الخاتمة|ختام|العنوان|تعليق صوتي)\s*\d*\s*(?:\([^)]*\)\s*)?[:：\-–—]\s*/i;
+  function speakable(t) {
+    t = String(t || '').replace(/https?:\/\/\S+/g, ' ').replace(/\[[^\]]*\]|\{[^}]*\}|<[^>]*>|【[^】]*】|\*[^*\n]{1,60}\*/g, ' ')
+      .replace(/\(([^)]*)\)/g, (m, x) => (/[A-Za-z]/.test(x) || /^\s*[يت]\S*(\s+\S+)?\s*$/.test(x)) ? ' ' : m);
+    t = t.split(/\n/).map(l => { let p; do { p = l; l = l.replace(LABEL, ''); } while (l !== p); return l; }).join(' ');
+    return t.replace(/[*_#`~|^<>]+/g, ' ').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, ' ').replace(/\s+/g, ' ').trim();
+  }
   function phrases(text) {
     const raw = text.split(/(?<=[.!؟?…،,؛;:])\s+/).map(x => x.trim()).filter(Boolean), out = [];
     raw.forEach(p => { if (out.length && out[out.length - 1].length < 9 && !/[.!؟?…]$/.test(out[out.length - 1])) out[out.length - 1] += ' ' + p; else out.push(p); });
     return out.length ? out : [text];
   }
   function speakBrowser(text, o, id) {
+    text = speakable(text) || ' ';
     return new Promise(resolve => {
       const t0 = Date.now(), minDur = text.length * 48; let finished = false, ticker, lastBoundary = 0, pulse = 0;
       const finish = () => { if (finished) return; finished = true; clearInterval(ticker); cur = null; o.onLevel && o.onLevel(0); resolve({ dur: (Date.now() - t0) / 1000 }); };
@@ -115,5 +124,5 @@ const Voice = (() => {
   function captureStream() { const c = ctx(); if (!c) return null; if (!recDest) { recDest = c.createMediaStreamDestination(); analyser.connect(recDest); } return recDest.stream; }
   function releaseCapture() { if (recDest) { try { analyser.disconnect(recDest); } catch (e) { /* ok */ } recDest = null; } }
 
-  return Object.assign(api, { audioContext: ctx, init, unlock, listVoices, best, sampleFor, speak, prepare, cancel, captureStream, releaseCapture, get caps() { return {}; }, get serverOn() { return false; }, get last() { return last; } });
+  return Object.assign(api, { speakable, audioContext: ctx, init, unlock, listVoices, best, sampleFor, speak, prepare, cancel, captureStream, releaseCapture, get caps() { return {}; }, get serverOn() { return false; }, get last() { return last; } });
 })();

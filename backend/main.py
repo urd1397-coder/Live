@@ -267,7 +267,9 @@ def clean_segments(items: Any, limit: int = 60) -> List[Dict[str, Any]]:
             it = {'text': it}
         if not isinstance(it, dict):
             continue
-        text = re.sub(r'\s+', ' ', str(it.get('text', ''))).strip()
+        text = re.sub(r'\[[^\]]*\]|\{[^}]*\}|<[^>]*>|\*+', ' ', str(it.get('text', '')))
+        text = re.sub(r'^\s*(?:hook|intro|outro|scene|narrator|الخطاف|مشهد|المشهد|المقطع|الراوي)\s*\d*\s*[:：\-–]\s*', '', text, flags=re.I)
+        text = re.sub(r'\s+', ' ', text).strip()
         if not text:
             continue
         emo = str(it.get('emotion', 'neutral')).strip().lower()
