@@ -57,8 +57,10 @@ const Voice = (() => {
       cur = { stop: () => { if ('speechSynthesis' in window) speechSynthesis.cancel(); finish(); } };
       if (!('speechSynthesis' in window)) { setTimeout(finish, text.length * 68); warn('هذا المتصفح لا يدعم النطق.'); return; }
       const voices = speechSynthesis.getVoices(), name = (o.voice || '').replace(/^b:/, '');
-      const v = voices.find(x => x.name === name) || voices.filter(isAr).sort((a, b) => quality(b) - quality(a))[0];
-      if (!v) warn('لا يوجد صوت عربي على جهازك. ثبّت صوتاً عربياً من إعدادات النظام (تحويل النص إلى كلام).');
+      const hasAr = /[\u0600-\u06FF]/.test(text), arBest = voices.filter(isAr).sort((a, b) => quality(b) - quality(a))[0];
+      let v = voices.find(x => x.name === name) || arBest;
+      if (hasAr && v && !isAr(v)) v = arBest || null;   // نص عربي بصوت غير عربي يقرأ الكلمات الإنجليزية فقط: نتجنبه
+      if (!v) warn('لا يوجد صوت عربي على جهازك، لذلك لن يُقرأ إلا الكلمات الإنجليزية. على أندرويد: الإعدادات ← تحويل النص إلى كلام (Google) ← تثبيت بيانات الصوت ← العربية.');
       const d = DELTA[o.emotion] || DELTA.neutral, k = .4 + .6 * clamp(o.intensity == null ? .6 : o.intensity, 0, 1), base = (o.rate || 1) * (1 + d[0] * k), basePitch = (o.pitch || 1) * (1 + d[1] * k);
       const list = phrases(text);
       const say = (ph, i) => new Promise(res => {

@@ -254,7 +254,7 @@ function refreshVoiceList() {
   if (typeof showSegEditor === 'function') showSegEditor();
   const info = $('voiceInfo');
   if (list.length) { info.className = 'banner'; info.textContent = 'يُستخدم صوت جهازك/متصفحك فقط. جودته تعتمد على الصوت العربي المثبّت عندك (الأفضل: Chrome أو Edge). لصوت بجودة أعلى ثبّت صوتاً عربياً من إعدادات النظام.'; }
-  else { info.className = 'banner warn'; info.textContent = 'جهازك لا يحوي صوتاً عربياً. ثبّت صوتاً عربياً من إعدادات النظام (تحويل النص إلى كلام) ثم أعد فتح الصفحة، أو سجّل صوتك أنت من القسم أدناه.'; }
+  else { info.className = 'banner warn'; info.textContent = 'جهازك لا يحوي صوتاً عربياً (لذلك يُقرأ الإنجليزي فقط). على أندرويد: الإعدادات ← تحويل النص إلى كلام (Google) ← تثبيت بيانات الصوت ← العربية، ثم أعد فتح الصفحة، أو سجّل صوتك أنت من القسم أدناه.'; }
 }
 bind('voiceGroup', () => { fillGroupVoices(); const v = $('voiceSel').value; if (v) { P.voice.key = v; save(); if (typeof showSegEditor === 'function') showSegEditor(); } }, 'change');
 bind('voiceSel', el => { P.voice.key = el.value; save(); }, 'change');
