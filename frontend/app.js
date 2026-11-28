@@ -17,7 +17,7 @@ function newProject() {
     char: { mode: 'builtin', skin: {}, headphones: true, images: {}, svgText: '', layout: { ...Scene.autoLayout(aspect), flip: false } },
     texts: [{ id: 't' + Date.now(), text: 'LIVE', x: .2, y: .07, size: 6, color: '#ff5bd8', font: 'Cairo', glow: true }],
     caps: { on: true, size: 4.2, y: 82, color: '#ffffff', hl: '#ffd34d', box: true },
-    voice: { key: '', rate: 1, style: false },
+    voice: { key: '', rate: 1, pitch: 1 },
     script: { segments: [], bible: null, topic: '', kind: 'story', tone: 'ساخر وخفيف', dialect: 'بيضاء', len: 16, notes: '' }
   };
 }
@@ -253,21 +253,18 @@ function refreshVoiceList() {
   const list = fillVoiceChoices();
   if (typeof showSegEditor === 'function') showSegEditor();
   const info = $('voiceInfo');
-  if (Voice.serverOn) { info.className = 'banner ok'; info.textContent = 'أصوات عصبية متاحة بلهجات عربية كثيرة ولغات أخرى. اختر اللغة/اللهجة ثم الصوت. صوت المتصفح موجود في آخر قائمة اللغات.'; }
-  else if (list.length) { info.className = 'banner warn'; info.textContent = 'الأصوات العصبية غير متاحة الآن، والمتاح فقط أصوات جهازك (جودتها تعتمد على الجهاز). لأصوات عصبية مرخّصة للاستخدام التجاري أضف AZURE_SPEECH_KEY و AZURE_SPEECH_REGION في Render (يوجد مستوى مجاني).'; }
-  else { info.className = 'banner warn'; info.textContent = 'جهازك لا يحوي صوتاً عربياً. ثبّت صوتاً عربياً من إعدادات النظام (تحويل النص إلى كلام)، أو فعّل صوت الخادم.'; }
+  if (list.length) { info.className = 'banner'; info.textContent = 'يُستخدم صوت جهازك/متصفحك فقط. جودته تعتمد على الصوت العربي المثبّت عندك (الأفضل: Chrome أو Edge). لصوت بجودة أعلى ثبّت صوتاً عربياً من إعدادات النظام.'; }
+  else { info.className = 'banner warn'; info.textContent = 'جهازك لا يحوي صوتاً عربياً. ثبّت صوتاً عربياً من إعدادات النظام (تحويل النص إلى كلام) ثم أعد فتح الصفحة، أو سجّل صوتك أنت من القسم أدناه.'; }
 }
 bind('voiceGroup', () => { fillGroupVoices(); const v = $('voiceSel').value; if (v) { P.voice.key = v; save(); if (typeof showSegEditor === 'function') showSegEditor(); } }, 'change');
 bind('voiceSel', el => { P.voice.key = el.value; save(); }, 'change');
-bind('voiceStyle', el => { P.voice.style = el.checked; save(); }, 'change');
+bind('pitch', el => { P.voice.pitch = +el.value; $('pitchV').textContent = (+el.value).toFixed(2); save(); });
 bind('rate', el => { P.voice.rate = +el.value; $('rateV').textContent = (+el.value).toFixed(2); save(); });
 $('voiceTest').onclick = async () => {
   Voice.unlock(); Characters.pose('neutral'); Characters.speaking(true); const info = $('voiceInfo'); info.className = 'banner'; info.textContent = 'جارٍ تجهيز الصوت…';
   await Voice.speak(Voice.sampleFor(P.voice.key) || 'أهلاً بكم، هذا صوتي في الاستوديو. جرّبوا السرعة التي تناسب القصة.', { voice: P.voice.key, rate: P.voice.rate, onLevel: v => Characters.level(v) }); Characters.speaking(false);
-  if (Voice.last.engine === 'server') { info.className = 'banner ok'; info.textContent = '✅ تكلّم بالصوت العصبي المختار.'; }
-  else if (Voice.last.engine === 'browser' && /^s:/.test(P.voice.key)) { info.className = 'banner warn'; info.textContent = '⚠️ ' + (Voice.last.error || 'تعذّر الصوت العصبي') + ' (اضغط «فحص الصوت» لمعرفة السبب).'; }
+  if (!Voice.last || Voice.last.engine !== 'browser') { info.className = 'banner warn'; info.textContent = '⚠️ لا يوجد صوت عربي على جهازك. ثبّت واحداً من إعدادات النظام.'; } else { info.className = 'banner ok'; info.textContent = '✅ تكلّم بصوت جهازك.'; }
 };
-$('voiceCheck').onclick = async () => { const o = $('voiceDiag'); o.hidden = false; o.textContent = 'جارٍ الفحص…'; try { const v = P.voice.key.startsWith('s:') ? P.voice.key.slice(2) : 'ar-SY-LaithNeural'; const r = await (await fetch('/api/tts/check?voice=' + encodeURIComponent(v))).json(); o.textContent = Object.entries(r).map(([k, x]) => k + ': ' + x).join('\n'); } catch (e) { o.textContent = 'تعذّر الفحص: ' + e.message; } };
 Voice.onWarn = msg => { setStatus('⚠️ ' + msg); const i = $('voiceInfo'); i.className = 'banner warn'; i.textContent = '⚠️ ' + msg; };
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = refreshVoiceList;
 
@@ -276,7 +273,7 @@ function syncAll() {
   $('projName').value = P.name; $('aspect').value = P.aspect; showCharMode(); syncBgCtl(); syncLayoutCtl(); renderSlots(); renderTextList(); if (!selText && P.texts[0]) selText = P.texts[0].id; syncTextCtl();
   $('skHead').value = P.char.skin.head || '#ffffff'; $('skLine').value = P.char.skin.line || '#0b0a14'; $('skLed').value = P.char.skin.led || '#4aa3ff'; $('skHp').checked = P.char.headphones !== false;
   const c = P.caps; $('capOn').checked = c.on; $('capSize').value = c.size; $('capY').value = c.y; $('capColor').value = c.color; $('capHl').value = c.hl; $('capBox').checked = c.box;
-  $('voiceStyle').checked = !!P.voice.style; $('rate').value = P.voice.rate; $('rateV').textContent = (+P.voice.rate).toFixed(2); refreshVoiceList();
+  P.voice.pitch = P.voice.pitch || 1; $('pitch').value = P.voice.pitch; $('pitchV').textContent = (+P.voice.pitch).toFixed(2); $('rate').value = P.voice.rate; $('rateV').textContent = (+P.voice.rate).toFixed(2); refreshVoiceList();
   if (typeof syncStoryCtl === 'function') syncStoryCtl();
 }
 function renderAll() { fit(); renderBg(); renderProps(); applyChar(); renderTexts(); renderCapStyle(); setCaption('', []); if (typeof renderTimeline === 'function') renderTimeline(); }

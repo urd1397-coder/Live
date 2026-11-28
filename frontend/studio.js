@@ -5,7 +5,7 @@ const LEAD = { shock: 260, scream: 220, laugh: 180, angry: 120, scared: 140 };  
 const segs = () => P.script.segments;
 const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const norm = s => ({ text: String(s.text || '').trim(), emotion: Characters.EMOS.includes(s.emotion) ? s.emotion : 'neutral', intensity: clamp(+s.intensity || .5, 0, 1), pause_ms: clamp(Number.isFinite(+s.pause_ms) ? +s.pause_ms : 280, 0, 2500), emphasis: Array.isArray(s.emphasis) ? s.emphasis.filter(w => typeof w === 'string') : [], forced: !!s.forced, voice: typeof s.voice === 'string' ? s.voice : '', clip: typeof s.clip === 'string' ? s.clip : '' });
-const voiceOpts = s => ({ voice: s.voice || P.voice.key, rate: P.voice.rate, emotion: s.emotion, intensity: s.intensity, style: !!P.voice.style, clip: s.clip || '' });
+const voiceOpts = s => ({ voice: s.voice || P.voice.key, rate: P.voice.rate, emotion: s.emotion, intensity: s.intensity, pitch: P.voice.pitch || 1, clip: s.clip || '' });
 
 /* ---------- الخط الزمني ---------- */
 function renderTimeline() {
@@ -66,17 +66,15 @@ async function playFrom(i) {
   stopPlayback(); const id = ++player.run; player.playing = true; player.t0 = performance.now(); Voice.unlock(); setPlayBtn(); tick();
   { const from = clamp(i, 0, list.length - 1), items = list.slice(from).map(x => ({ text: x.text, opts: voiceOpts(x) }));
     const showLoad = (n, t) => { if (id !== player.run) return; $('loadOv').hidden = false; $('loadTxt').textContent = `جارٍ تحميل الفيديو (صوت وصورة)… ${n}/${t}`; $('loadBar').style.width = (t ? n / t * 100 : 0) + '%'; setStatus(`جارٍ التحميل ${n}/${t}`); };
-    if ((Voice.serverOn || items.some(x => x.opts.clip)) && items.length) showLoad(0, items.length);
+    if (items.some(x => x.opts.clip) && items.length) showLoad(0, items.length);
     const failed = await Voice.prepare(items, showLoad, items.length); $('loadOv').hidden = true;
     if (id !== player.run) return; if (failed) setStatus(`⚠️ تعذّر تجهيز صوت ${failed} مقطع، وسيُقرأ بصوت المتصفح بدلاً منه`); }
   for (let k = clamp(i, 0, list.length - 1); k < list.length; k++) {
     if (id !== player.run) return; player.idx = k; player.segT0 = performance.now(); selectSeg(k, { scroll: true });
     const s = list[k], nxt = list[k + 1]; setStatus(`المقطع ${k + 1} من ${list.length} · ${EMO_META[s.emotion][0]} ${EMO_META[s.emotion][1]}`);
     setCaption(s.text, s.emphasis); Characters.pose(s.emotion, s.intensity); if (s.emotion !== 'neutral' && s.intensity > .55) Characters.fx();
-    if (!s.clip) Voice.prefetch(s.text, voiceOpts(s)); if (nxt && !nxt.clip) Voice.prefetch(nxt.text, voiceOpts(nxt));   // نبدأ توليد الصوت قبل مهلة التفاعل كي لا يتأخر
     if (LEAD[s.emotion]) { await wait(LEAD[s.emotion]); if (id !== player.run) return; }
     Characters.speaking(true); stopBeats(); Characters.beat(); beatTimer = setInterval(Characters.beat, 800);
-    if (list[k + 2] && !list[k + 2].clip) Voice.prefetch(list[k + 2].text, voiceOpts(list[k + 2]));
     await Voice.speak(s.text, { ...voiceOpts(s), onLevel: v => Characters.level(v) });
     if (id !== player.run) return; Characters.speaking(false); stopBeats(); Characters.rest();
     await wait(s.pause_ms); if (id !== player.run) return;

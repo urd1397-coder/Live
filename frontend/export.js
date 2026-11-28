@@ -87,12 +87,12 @@ const Exporter = (() => {
       if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return { m, ext };
     return null;
   }
-  const serverVoice = () => P.script.segments.length > 0 && P.script.segments.every(x => x.clip || (Voice.serverOn && (x.voice || P.voice.key || 's:').startsWith('s:')));
+  const serverVoice = () => P.script.segments.length > 0 && P.script.segments.every(x => x.clip);
 
   async function run(shortSide) {
     if (running) return; if (!segs().length) { setStatus('لا يوجد نص لتصديره'); return; }
     const mt = pickMime(); if (!mt) { setStatus('متصفحك لا يدعم تسجيل الفيديو. استخدم Chrome.'); return; }
-    if (!serverVoice() && !confirm('الصوت الحالي من المتصفح ولا يمكن تسجيله داخل الفيديو، فسيخرج الفيديو بدون صوت.\\nلصوت داخل الفيديو فعّل صوت الخادم (تبويب الصوت). متابعة بدون صوت؟')) return;
+    if (!serverVoice() && !confirm('صوت المتصفح لا يمكن تسجيله داخل الفيديو، فسيخرج الفيديو بدون صوت.\\nلصوت داخل الفيديو سجّل صوتك لكل المقاطع (تبويب الصوت). متابعة بدون صوت؟')) return;
     running = true; aborted = false; const btn = $('tExport'); btn.disabled = true;
     try {
       const a = A(), q = shortSide / Math.min(a.w, a.h), cw = Math.round(a.w * q / 2) * 2, ch = Math.round(a.h * q / 2) * 2;
@@ -116,7 +116,7 @@ const Exporter = (() => {
     const el = $('expInfo'), n = segs().length, ok = serverVoice();
     if (!n) { el.className = 'banner warn'; el.textContent = 'لا يوجد نص بعد. اكتب القصة وحلّلها أولاً من تبويب «القصة».'; }
     else if (ok) { el.className = 'banner ok'; el.textContent = `جاهز: ${n} مقطع. الصوت سيدخل داخل الفيديو.`; }
-    else { el.className = 'banner warn'; el.textContent = `${n} مقطع. الصوت الحالي من المتصفح ولا يمكن تسجيله، فسيخرج الفيديو بدون صوت. اختر صوتاً عصبياً (🎙) من تبويب «الصوت» لتسجيله.`; }
+    else { el.className = 'banner warn'; el.textContent = `${n} مقطع. صوت المتصفح لا يمكن تسجيله، فسيخرج الفيديو بدون صوت (يمكنك تسجيل شاشتك مع الصوت أثناء التشغيل). لصوت داخل الفيديو سجّل صوتك لكل المقاطع من تبويب «الصوت».`; }
   }
   $('tabs').addEventListener('click', e => { if (e.target.closest('[data-tab=export]')) refreshInfo(); });
   $('tStop').addEventListener('click', () => { if (running) aborted = true; });
