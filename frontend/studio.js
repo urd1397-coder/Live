@@ -17,7 +17,7 @@ function renderTimeline() {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'blk' + (i === selSeg ? ' sel' : '') + (player.playing && i === player.idx ? ' now' : ''); b.dataset.e = s.emotion; b.dataset.i = i;
     b.style.width = Math.max(96, Math.round(dur * 46)) + 'px';
     const em = document.createElement('div'); em.className = 'em'; em.append(EMO_META[s.emotion][0] + ' ' + EMO_META[s.emotion][1]); const n = document.createElement('i'); n.textContent = i + 1; em.append(n);
-    const t = document.createElement('div'); t.className = 't2'; t.textContent = s.text; if (s.voice) { const vv = Voice.listVoices().find(x => x.key === s.voice); const vb = document.createElement('div'); vb.className = 'vbadge'; vb.textContent = '🎙 ' + (vv ? vv.label : 'صوت مخصص'); b.append(em, vb, t); } else b.append(em, t); tr.append(b);
+    const t = document.createElement('div'); t.className = 't2'; t.textContent = s.text; if (s.voice) { const vv = Voice.listVoices().find(x => x.key === s.voice); const vb = document.createElement('div'); vb.className = 'vbadge'; vb.textContent = '' + (vv ? vv.label : 'صوت مخصص'); b.append(em, vb, t); } else b.append(em, t); tr.append(b);
   });
   $('tlInfo').textContent = list.length ? `${list.length} مقطع · نحو ${fmt(total)}` : '';
   showSegEditor();
@@ -53,7 +53,7 @@ function syncScriptText() { if (document.activeElement !== $('scriptText')) $('s
 function setSegments(list, keepSel) { P.script.segments = list.map(norm).filter(s => s.text); if (!keepSel) selSeg = P.script.segments.length ? 0 : -1; renderTimeline(); syncScriptText(); $('fbBox').hidden = !P.script.segments.length; save(); }
 
 /* ---------- التشغيل ---------- */
-function setPlayBtn() { $('tPlay').textContent = player.playing ? '⏸ إيقاف مؤقت' : '▶ تشغيل'; }
+function setPlayBtn() { $('tPlay').innerHTML = player.playing ? '<svg class="ic"><use href="#i-pause"/></svg> إيقاف مؤقت' : '<svg class="ic"><use href="#i-play"/></svg> تشغيل'; }
 function stopBeats() { clearInterval(beatTimer); beatTimer = 0; }
 function stopPlayback() { $('loadOv').hidden = true; player.run++; player.playing = false; Voice.cancel(); stopBeats(); cancelAnimationFrame(tickRaf); Characters.speaking(false); Characters.level(null); setPlayBtn(); document.querySelectorAll('.blk').forEach(b => { b.classList.remove('now'); b.style.removeProperty('--p'); }); }
 function tick() {
@@ -68,7 +68,7 @@ async function playFrom(i) {
     const showLoad = (n, t) => { if (id !== player.run) return; $('loadOv').hidden = false; $('loadTxt').textContent = `جارٍ تحميل الفيديو (صوت وصورة)… ${n}/${t}`; $('loadBar').style.width = (t ? n / t * 100 : 0) + '%'; setStatus(`جارٍ التحميل ${n}/${t}`); };
     if (items.some(x => x.opts.clip) && items.length) showLoad(0, items.length);
     const failed = await Voice.prepare(items, showLoad, items.length); $('loadOv').hidden = true;
-    if (id !== player.run) return; if (failed) setStatus(`⚠️ تعذّر تجهيز صوت ${failed} مقطع، وسيُقرأ بصوت المتصفح بدلاً منه`); }
+    if (id !== player.run) return; if (failed) setStatus(`تعذّر تجهيز صوت ${failed} مقطع، وسيُقرأ بصوت المتصفح بدلاً منه`); }
   for (let k = clamp(i, 0, list.length - 1); k < list.length; k++) {
     if (id !== player.run) return; player.idx = k; player.segT0 = performance.now(); selectSeg(k, { scroll: true });
     const s = list[k], nxt = list[k + 1]; setStatus(`المقطع ${k + 1} من ${list.length} · ${EMO_META[s.emotion][0]} ${EMO_META[s.emotion][1]}`);
@@ -109,7 +109,7 @@ function readBible() {
 const STEPS = [['plot', '① بناء الحبكة والشخصيات'], ['write', '② كتابة السرد'], ['polish', '③ مراجعة المحرر وإصلاح الضعف']];
 function progress(state) {
   const box = $('progress'); box.hidden = false; box.replaceChildren();
-  for (const [k, label] of STEPS) { const d = document.createElement('div'); const st = state[k] || ''; d.className = st; d.textContent = (st === 'done' ? '✅ ' : st === 'run' ? '⏳ ' : st === 'err' ? '⚠️ ' : '▫️ ') + label + (state[k + 'Msg'] ? ' — ' + state[k + 'Msg'] : ''); box.append(d); }
+  for (const [k, label] of STEPS) { const d = document.createElement('div'); const st = state[k] || ''; d.className = st; d.textContent = (st === 'done' ? '' : st === 'run' ? '' : st === 'err' ? '' : '▫') + label + (state[k + 'Msg'] ? ' — ' + state[k + 'Msg'] : ''); box.append(d); }
 }
 let busy = false;
 async function guard(fn) { if (busy) return; busy = true; document.querySelectorAll('#btnFull,#btnPlot,#btnWrite,#btnPolish,#btnAnalyzeAI').forEach(b => b.disabled = true); try { await fn(); } finally { busy = false; applyAiState(); } }
@@ -159,7 +159,7 @@ function reactTo(msg) {
 async function handleComment(msg) {
   if (!msg.trim()) return; const { emo, reply } = reactTo(msg.trim()); stopPlayback(); Voice.unlock();
   const it = document.createElement('div'); it.className = 'feeditem'; it.innerHTML = '<div class="viewer"></div><div class="reply"></div><div class="emotion"></div>';
-  it.querySelector('.viewer').textContent = '💬 ' + msg; it.querySelector('.reply').textContent = 'Live: ' + reply; it.querySelector('.emotion').textContent = 'ردة الفعل: ' + EMO_META[emo][0] + ' ' + EMO_META[emo][1];
+  it.querySelector('.viewer').textContent = '' + msg; it.querySelector('.reply').textContent = 'Live: ' + reply; it.querySelector('.emotion').textContent = 'ردة الفعل: ' + EMO_META[emo][0] + ' ' + EMO_META[emo][1];
   $('feed').replaceChildren(it); setCaption(reply, []); Characters.pose(emo, .85); Characters.fx(); if (LEAD[emo]) await wait(LEAD[emo]);
   Characters.speaking(true); await Voice.speak(reply, { voice: P.voice.key, rate: P.voice.rate, emotion: emo, intensity: .7, onLevel: v => Characters.level(v) }); Characters.speaking(false); await wait(500); Characters.pose('neutral'); setCaption('', []);
   fetch('/api/chat/mock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: msg }) }).catch(() => {});
@@ -179,7 +179,7 @@ $('btnCopyPrompt').onclick = async () => {
   try {
     const r = await (await fetch('/api/story/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic, tone: $('tone').value, dialect: $('dialect').value, kind: P.script.kind || 'story', length: +$('len').value, notes: $('notes').value }) })).json();
     if (!r.prompt) throw new Error(r.detail || 'تعذّر');
-    try { await navigator.clipboard.writeText(r.prompt); setStatus('✅ نُسخت التعليمات. افتح Gemini والصقها'); }
+    try { await navigator.clipboard.writeText(r.prompt); setStatus('نُسخت التعليمات. افتح Gemini والصقها'); }
     catch (e) { $('pasteBack').value = r.prompt; setStatus('انسخ التعليمات من خانة اللصق ثم الصقها في Gemini'); }
   } catch (e) { setStatus('تعذّر: ' + e.message); }
 };
@@ -206,8 +206,8 @@ async function showClipInfo(s) {
 async function attachClip(blob) { const s = segs()[selSeg]; if (!s) return; if (s.clip) Clips.del(s.clip); s.clip = await Clips.put(blob); touch(true); showClipInfo(s); setStatus('تم حفظ تسجيل المقطع'); }
 $('clipRec').onclick = async () => {
   const btn = $('clipRec');
-  if (Clips.recording) { btn.textContent = '⏺ سجّل'; btn.classList.remove('rec'); const b = await Clips.stopRec(); if (b && b.size > 800) await attachClip(b); else setStatus('التسجيل قصير جداً'); return; }
-  try { Voice.unlock(); await Clips.startRec(); btn.textContent = '⏹ إيقاف التسجيل'; btn.classList.add('rec'); setStatus('🔴 يُسجَّل الآن… اقرأ المقطع بصوتك'); }
+  if (Clips.recording) { btn.innerHTML = '<svg class="ic"><use href="#i-rec"/></svg> سجّل'; btn.classList.remove('rec'); const b = await Clips.stopRec(); if (b && b.size > 800) await attachClip(b); else setStatus('التسجيل قصير جداً'); return; }
+  try { Voice.unlock(); await Clips.startRec(); btn.innerHTML = '<svg class="ic"><use href="#i-stop"/></svg> إيقاف التسجيل'; btn.classList.add('rec'); setStatus('يُسجَّل الآن… اقرأ المقطع بصوتك'); }
   catch (e) { setStatus('تعذّر الوصول للمايك: اسمح له من إعدادات المتصفح'); }
 };
 $('clipUp').onclick = () => $('clipFile').click();
@@ -221,7 +221,7 @@ bind('clipSplit', async el => {
     Voice.unlock(); const r = await Clips.split(f, list.length);
     for (let i = 0; i < r.clips.length; i++) { if (list[i].clip) Clips.del(list[i].clip); list[i].clip = await Clips.put(r.clips[i]); }
     touch(true); showSegEditor();
-    setStatus(r.found === list.length ? `✅ قُسّم التسجيل على ${list.length} مقطع` : r.found > list.length ? `قُسّم التسجيل (وُجد ${r.found} مقطع صوتي ودُمجت الأقرب لتطابق ${list.length}). راجع كل مقطع` : `⚠️ وُجد ${r.found} مقطع صوتي فقط من ${list.length}. سجّل بوقفة أوضح بين الجمل أو أكمل الباقي يدوياً`);
+    setStatus(r.found === list.length ? `قُسّم التسجيل على ${list.length} مقطع` : r.found > list.length ? `قُسّم التسجيل (وُجد ${r.found} مقطع صوتي ودُمجت الأقرب لتطابق ${list.length}). راجع كل مقطع` : `وُجد ${r.found} مقطع صوتي فقط من ${list.length}. سجّل بوقفة أوضح بين الجمل أو أكمل الباقي يدوياً`);
   } catch (e) { setStatus('تعذّر التقسيم: ' + e.message); }
 }, 'change');
 $('clipClearAll').onclick = () => { segs().forEach(s => { if (s.clip) { Clips.del(s.clip); s.clip = ''; } }); touch(true); showSegEditor(); setStatus('حُذفت كل التسجيلات من المقاطع'); };

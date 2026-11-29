@@ -5,8 +5,8 @@ const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const EMO_META = {
-  neutral: ['🙂', 'عادي'], think: ['🤔', 'يفكر'], sassy: ['😏', 'ساخر'], serious: ['😐', 'جاد'], shock: ['😲', 'يتفاجأ'], scared: ['😨', 'خايف'],
-  sad: ['😢', 'حزين'], angry: ['😡', 'يغضب'], excited: ['🤩', 'متحمس'], laugh: ['😂', 'يضحك'], scream: ['😱', 'يصرخ'], mocking: ['😆', 'يستهزئ']
+  neutral: ['', 'عادي'], think: ['', 'يفكر'], sassy: ['', 'ساخر'], serious: ['', 'جاد'], shock: ['', 'يتفاجأ'], scared: ['', 'خايف'],
+  sad: ['', 'حزين'], angry: ['', 'يغضب'], excited: ['', 'متحمس'], laugh: ['', 'يضحك'], scream: ['', 'يصرخ'], mocking: ['', 'يستهزئ']
 };
 
 /* ---------- حالة المشروع ---------- */
@@ -158,7 +158,7 @@ function renderSlots() {
   for (const e of SLOTS) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'spslot' + (P.char.images[e] ? ' has' : ''); b.dataset.slot = e;
     if (P.char.images[e]) { const im = document.createElement('img'); im.src = P.char.images[e]; im.alt = ''; b.append(im); }
-    const sp = document.createElement('span'); sp.textContent = (e === 'talk' ? '👄 ' : (EMO_META[e][0] + ' ')) + Characters.EMO_LABEL[e]; b.append(sp); g.append(b);
+    const sp = document.createElement('span'); sp.textContent = (e === 'talk' ? '' : (EMO_META[e][0] + ' ')) + Characters.EMO_LABEL[e]; b.append(sp); g.append(b);
   }
 }
 let slotTarget = null;
@@ -236,7 +236,7 @@ const capUpdate = () => { Object.assign(P.caps, { on: $('capOn').checked, size: 
 // يملأ قائمة أصوات مجمّعة حسب اللغة/اللهجة. withDefault: خيار «الصوت الافتراضي للمشروع»
 function fillVoiceSelect(sel, withDefault, cur) {
   sel.replaceChildren(); const list = Voice.listVoices(), groups = new Map();
-  if (withDefault) sel.add(new Option('↩ الصوت الافتراضي للمشروع', ''));
+  if (withDefault) sel.add(new Option('الصوت الافتراضي للمشروع', ''));
   list.forEach(v => { if (!groups.has(v.group)) { const g = document.createElement('optgroup'); g.label = v.group; groups.set(v.group, g); sel.append(g); } groups.get(v.group).append(new Option(v.label, v.key)); });
   sel.value = list.some(v => v.key === cur) || (withDefault && !cur) ? (cur || '') : (withDefault ? '' : (list[0] ? list[0].key : ''));
   return list;
@@ -263,9 +263,9 @@ bind('rate', el => { P.voice.rate = +el.value; $('rateV').textContent = (+el.val
 $('voiceTest').onclick = async () => {
   Voice.unlock(); Characters.pose('neutral'); Characters.speaking(true); const info = $('voiceInfo'); info.className = 'banner'; info.textContent = 'جارٍ تجهيز الصوت…';
   await Voice.speak(Voice.sampleFor(P.voice.key) || 'أهلاً بكم، هذا صوتي في الاستوديو. جرّبوا السرعة التي تناسب القصة.', { voice: P.voice.key, rate: P.voice.rate, onLevel: v => Characters.level(v) }); Characters.speaking(false);
-  if (!Voice.last || Voice.last.engine !== 'browser') { info.className = 'banner warn'; info.textContent = '⚠️ لا يوجد صوت عربي على جهازك. ثبّت واحداً من إعدادات النظام.'; } else { info.className = 'banner ok'; info.textContent = '✅ تكلّم بصوت جهازك.'; }
+  if (!Voice.last || Voice.last.engine !== 'browser') { info.className = 'banner warn'; info.textContent = 'لا يوجد صوت عربي على جهازك. ثبّت واحداً من إعدادات النظام.'; } else { info.className = 'banner ok'; info.textContent = 'تكلّم بصوت جهازك.'; }
 };
-Voice.onWarn = msg => { setStatus('⚠️ ' + msg); const i = $('voiceInfo'); i.className = 'banner warn'; i.textContent = '⚠️ ' + msg; };
+Voice.onWarn = msg => { setStatus('' + msg); const i = $('voiceInfo'); i.className = 'banner warn'; i.textContent = '' + msg; };
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = refreshVoiceList;
 
 /* ---------- مزامنة الواجهة مع المشروع ---------- */

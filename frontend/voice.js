@@ -33,7 +33,7 @@ const Voice = (() => {
     const all = speechSynthesis.getVoices().slice().sort((a, b) => (isAr(b) - isAr(a)) || (quality(b) - quality(a)) || a.name.localeCompare(b.name));
     return all.map(v => {
       const region = (v.lang.split(/[-_]/)[1] || '').toUpperCase();
-      return { key: 'b:' + v.name, label: v.name + (quality(v) >= 3 ? ' ⭐' : ''), group: isAr(v) ? 'العربية · ' + (AR[region] || v.lang) : 'لغات أخرى', kind: 'browser', lang: v.lang, q: quality(v) };
+      return { key: 'b:' + v.name, label: v.name + (quality(v) >= 3 ? ' ' : ''), group: isAr(v) ? 'العربية · ' + (AR[region] || v.lang) : 'لغات أخرى', kind: 'browser', lang: v.lang, q: quality(v) };
     });
   }
   const best = () => { const l = listVoices(); return l.length ? l[0].key : ''; };
