@@ -3,6 +3,7 @@
    المشهد لكل مقطع: seg.sc = { body:'actors|card|none|narrator', big, env, card(SVG), cardText, actors:[{id,x,act}] } */
 const Anim = (() => {
   const ENV = { dark: ['#0a141d', '#16293b'], snow: ['#7e97aa', '#dde7ee'], sea: ['#08202f', '#14587a'], interior: ['#262a31', '#4b5059'], desert: ['#c98f4a', '#f1d296'], city: ['#0e1019', '#2c3148'] };
+  const ICON_LABEL = { snow: 'ثلج', cold: 'برد', sun: 'شمس', fire: 'نار', house: 'بيت', car: 'سيارة', ship: 'سفينة', plane: 'طائرة', clock: 'ساعة', battery: 'بطارية', bolt: 'برق/كهرباء', heart: 'قلب', skull: 'خطر', tree: 'شجرة', mountain: 'جبل', key: 'مفتاح', door: 'باب', box: 'صندوق', phone: 'هاتف', radio: 'راديو', storm: 'عاصفة', food: 'طعام', lamp: 'مصباح', warning: 'تحذير', map: 'خريطة', money: 'مال', shield: 'درع', wave: 'موج' };
   const ENV_LABEL = { dark: 'ليل', snow: 'ثلج', sea: 'بحر', interior: 'داخلي', desert: 'صحراء', city: 'مدينة' };
   const ACT_LABEL = { idle: 'واقف', shake: 'يرتجف/يغضب', bounce: 'يقفز فرحاً', jump: 'يقفز', fall: 'يسقط', lean: 'يميل', run: 'يركض' };
   const ACT_BY_EMO = { angry: 'shake', scared: 'shake', scream: 'shake', laugh: 'bounce', excited: 'bounce', shock: 'jump', sad: 'lean', think: 'lean' };
@@ -10,6 +11,48 @@ const Anim = (() => {
   let cur = null, t0 = 0, cv = null, raf = 0; const imgs = new Map();
   const ease = t => { t = Math.max(0, Math.min(1, t)); const c = 1.70158; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
   const hash = s => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+
+
+  /* ---------- مكتبة الأيقونات المسطّحة (تُرسم للأشياء المذكورة في الجملة) ---------- */
+  const ICONS = {
+    snow: '<g stroke="#d8efff" stroke-width="6" stroke-linecap="round" fill="none"><path d="M50 8v84M14 29l72 42M14 71l72-42"/><path d="M41 15l9 9 9-9M41 85l9-9 9 9M10 38l12 3-3 12M90 62l-12-3 3-12M10 62l12-3-3-12M90 38l-12 3 3 12"/></g>',
+    cold: '<rect x="41" y="8" width="18" height="64" rx="9" fill="#f1f1f1"/><circle cx="50" cy="78" r="16" fill="#e23b3b"/><rect x="46" y="40" width="8" height="38" fill="#e23b3b"/><path d="M64 20h12M64 32h8M64 44h12" stroke="#cfd6df" stroke-width="3"/>',
+    sun: '<circle cx="50" cy="50" r="20" fill="#ffc933"/><g stroke="#ffc933" stroke-width="6" stroke-linecap="round"><path d="M50 8v12M50 80v12M8 50h12M80 50h12M20 20l8 8M72 72l8 8M80 20l-8 8M28 72l-8 8"/></g>',
+    fire: '<path d="M50 6c6 18 28 26 28 52a28 28 0 0 1-56 0c0-14 7-20 13-31 5 9 9 10 14 5-2-10-1-17 1-26z" fill="#ff6a1a"/><path d="M50 40c4 10 14 15 14 28a14 14 0 0 1-28 0c0-8 5-12 8-18 3 5 5 5 8 2z" fill="#ffd23a"/>',
+    house: '<path d="M10 50L50 14l40 36z" fill="#8a3b2e"/><rect x="20" y="50" width="60" height="38" fill="#d9c7a1"/><rect x="43" y="62" width="14" height="26" fill="#5a3b2a"/><rect x="26" y="58" width="12" height="12" fill="#7fb4d8"/>',
+    car: '<path d="M8 62l8-20q3-6 10-6h32q7 0 11 6l12 14q8 1 11 6v10H8z" fill="#cf3b3b"/><path d="M26 40h14v14H20zM46 40h14l8 14H46z" fill="#cfe6f5"/><circle cx="28" cy="74" r="10" fill="#222"/><circle cx="74" cy="74" r="10" fill="#222"/><circle cx="28" cy="74" r="4" fill="#aaa"/><circle cx="74" cy="74" r="4" fill="#aaa"/>',
+    ship: '<path d="M10 62h80l-12 22H24z" fill="#b53a3a"/><rect x="48" y="14" width="4" height="48" fill="#555"/><path d="M52 16l28 38H52z" fill="#f1efe6"/><path d="M46 24L24 54h22z" fill="#e3ddcb"/>',
+    plane: '<path d="M50 6c4 0 6 4 6 10v22l34 22v8L56 52v20l12 10v6l-18-4-18 4v-6l12-10V52L10 68v-8l34-22V16c0-6 2-10 6-10z" fill="#e8edf3"/>',
+    clock: '<circle cx="50" cy="50" r="40" fill="#f4f0e6" stroke="#2a2d34" stroke-width="6"/><path d="M50 22v30l20 12" stroke="#2a2d34" stroke-width="6" stroke-linecap="round" fill="none"/><circle cx="50" cy="50" r="4" fill="#d33"/>',
+    battery: '<rect x="14" y="30" width="68" height="40" rx="8" fill="#2d3340"/><rect x="82" y="42" width="8" height="16" rx="3" fill="#2d3340"/><rect x="20" y="36" width="22" height="28" rx="4" fill="#e23b3b"/><path d="M54 36l-8 16h8l-4 12 14-18h-9l6-10z" fill="#ffd23a"/>',
+    bolt: '<path d="M58 4L20 54h26l-8 42 42-56H54z" fill="#ffd23a" stroke="#f0a800" stroke-width="3" stroke-linejoin="round"/>',
+    heart: '<path d="M50 88C16 62 8 44 8 31 8 19 17 12 28 12c9 0 17 6 22 14 5-8 13-14 22-14 11 0 20 7 20 19 0 13-8 31-42 57z" fill="#e0344f"/>',
+    skull: '<path d="M50 8c-22 0-34 15-34 33 0 12 6 19 14 23v14h40V64c8-4 14-11 14-23C84 23 72 8 50 8z" fill="#ece8dc"/><circle cx="36" cy="44" r="9" fill="#23262d"/><circle cx="64" cy="44" r="9" fill="#23262d"/><path d="M45 62l5-8 5 8z" fill="#23262d"/><path d="M40 78v10M50 78v10M60 78v10" stroke="#23262d" stroke-width="3"/>',
+    tree: '<rect x="44" y="56" width="12" height="34" fill="#6b4a2f"/><circle cx="50" cy="36" r="26" fill="#2f7a46"/><circle cx="32" cy="50" r="16" fill="#3a8f54"/><circle cx="68" cy="50" r="16" fill="#3a8f54"/>',
+    mountain: '<path d="M2 88L36 22l20 32 12-16 30 50z" fill="#566274"/><path d="M36 22l-9 15 9-4 6 6 5-8z" fill="#f1f5f9"/>',
+    key: '<circle cx="30" cy="40" r="20" fill="none" stroke="#f0c040" stroke-width="9"/><path d="M48 52l38 30M72 70l-8 10M82 78l-8 10" stroke="#f0c040" stroke-width="9" stroke-linecap="round" fill="none"/>',
+    door: '<rect x="22" y="8" width="56" height="86" rx="4" fill="#6b4a2f"/><rect x="30" y="16" width="40" height="30" fill="#7e5a3a"/><rect x="30" y="54" width="40" height="32" fill="#7e5a3a"/><circle cx="68" cy="56" r="4" fill="#f0c040"/>',
+    box: '<path d="M12 32l38-18 38 18v46L50 92 12 78z" fill="#b9854a"/><path d="M12 32l38 18 38-18M50 50v42" stroke="#8a5f2f" stroke-width="4" fill="none"/>',
+    phone: '<rect x="28" y="6" width="44" height="88" rx="9" fill="#23262d"/><rect x="33" y="16" width="34" height="62" rx="3" fill="#5ea0dd"/><circle cx="50" cy="86" r="3.5" fill="#777"/>',
+    radio: '<rect x="12" y="38" width="76" height="46" rx="7" fill="#3a3f4b"/><circle cx="34" cy="62" r="13" fill="#9aa3b2"/><rect x="56" y="50" width="26" height="6" fill="#9aa3b2"/><rect x="56" y="62" width="26" height="6" fill="#9aa3b2"/><path d="M70 38L84 8" stroke="#aab" stroke-width="3"/>',
+    storm: '<path d="M26 56a16 16 0 0 1 4-31 22 22 0 0 1 42 4 14 14 0 0 1 2 27z" fill="#6a7485"/><path d="M54 52l-10 18h10l-6 20 20-26H56l6-12z" fill="#ffd23a"/>',
+    food: '<rect x="24" y="22" width="52" height="64" rx="8" fill="#d9a441"/><rect x="24" y="36" width="52" height="30" fill="#c0392b"/><ellipse cx="50" cy="22" rx="26" ry="7" fill="#c9cfd6"/>',
+    lamp: '<path d="M34 56a24 24 0 1 1 32 0c-4 4-6 8-6 14H40c0-6-2-10-6-14z" fill="#ffe27a"/><rect x="40" y="72" width="20" height="8" rx="3" fill="#8a8f99"/><rect x="43" y="82" width="14" height="7" rx="3" fill="#8a8f99"/>',
+    warning: '<path d="M50 8L94 86H6z" fill="#f2b705" stroke="#222" stroke-width="5" stroke-linejoin="round"/><rect x="46" y="34" width="8" height="28" rx="3" fill="#222"/><circle cx="50" cy="72" r="5" fill="#222"/>',
+    map: '<path d="M8 22l28-10 28 10 28-10v66l-28 10-28-10-28 10z" fill="#e9dfbd"/><path d="M36 12v66M64 22v66" stroke="#b9a874" stroke-width="3"/><path d="M52 30l16 22 6-5 4-14" stroke="#d33" stroke-width="4" fill="none" stroke-linecap="round"/>',
+    money: '<rect x="8" y="26" width="84" height="48" rx="6" fill="#3f9a5b"/><circle cx="50" cy="50" r="14" fill="#2a7a42"/><text x="50" y="57" font-size="20" font-weight="800" text-anchor="middle" fill="#cdeed6" font-family="Arial">$</text>',
+    shield: '<path d="M50 6l36 12v30c0 22-16 38-36 46C30 86 14 70 14 48V18z" fill="#3f6fc4"/><path d="M50 14l28 10v24c0 18-12 30-28 38z" fill="#5b8be0"/>',
+    wave: '<path d="M0 60q12-16 25 0t25 0 25 0 25 0v40H0z" fill="#1f6f9c"/><path d="M0 44q12-16 25 0t25 0 25 0 25 0v14q-12 14-25 0t-25 0-25 0-25 0z" fill="#3a9bd0"/>'
+  };
+  const iconSVG = k => ICONS[k] ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${ICONS[k]}</svg>` : '';
+  // كلمات مفتاحية عربية → أيقونة (الأولوية بالترتيب)
+  const KEYS = [['snow', /ثلج|جليد|صقيع|تجمد|متجمد|الجليد/], ['cold', /برد|بارد|درجة|حرارة|صفر|تجمّد/], ['battery', /بطاري|ليثيوم|شحن|مولد|الطاقة/], ['bolt', /كهرب|صاعق|برق|خط الطوارئ|أسلاك|كابل/], ['storm', /عاصف|رعد|مطر|إعصار|عواصف/],
+    ['fire', /نار|حريق|يحترق|مدفأ|دفء|دافئ|اشتعل/], ['door', /باب|مدخل|يفتح|أغلق|مغلق|يطرق/], ['key', /مفتاح/], ['house', /بيت|منزل|ملجأ|مأوى|كوخ|مخبأ|غرفة|قاعة/], ['car', /سيار|شاحن|قيادة|يقود/], ['ship', /سفين|قارب|ميناء|غرق|باخرة/], ['wave', /بحر|موج|نهر|فيضان/],
+    ['plane', /طائر|طيران|مطار|مروحي/], ['clock', /ساع|دقيق|ثاني|وقت|مهلة|ينتهي|ليلة|يوم/], ['skull', /موت|مات|يموت|قتل|جثة|هلاك|ميت|مقتل/], ['heart', /قلب|حب|أحب|اشتاق|عاطف/], ['warning', /خطر|تحذير|إنذار|كارثة|انهيار/],
+    ['phone', /هاتف|جوال|اتصال|مكالم|رسالة/], ['radio', /راديو|إشارة|بث|نداء|لاسلكي/], ['map', /خريط|اتجاه|شمال|جنوب|مسار|طريق|ممر/], ['food', /طعام|أكل|جوع|جائع|خبز|مؤن|غذاء/], ['lamp', /ضوء|نور|مصباح|ظلام|عتمة|مظلم/],
+    ['money', /مال|دولار|ثمن|ذهب|ثروة/], ['shield', /حماي|يحمي|أمان|درع/], ['mountain', /جبل|قمة|منحدر|تلة/], ['tree', /شجر|غابة|أشجار/], ['sun', /شمس|صباح|فجر|ضحى/], ['box', /صندوق|حقيبة|طرد|علبة/]];
+  const VERB = [[/سقط|يسقط|انهار|ينهار|وقع|تعثر|انزلق/, 'fall'], [/ركض|يركض|هرب|يهرب|فرّ|اندفع|عدا|يجري|جرى/, 'run'], [/صرخ|يصرخ|غضب|يغضب|ارتجف|يرتجف|خاف|يخاف|ارتعد|يرتعش|ترتجف/, 'shake'], [/قفز|يقفز|ثب/, 'jump'], [/ضحك|يضحك|فرح|يفرح|ابتهج|انتصر/, 'bounce'], [/حزن|بكى|يبكي|حزين|تعب|استسلم|انحنى/, 'lean']];
+  const norm = t => String(t).replace(/[ً-ْـ]/g, '');
 
   function ensure() {
     P.anim = Object.assign({ on: false, badge: '', actors: [] }, P.anim || {}); if (!Array.isArray(P.anim.actors)) P.anim.actors = [];
@@ -30,7 +73,7 @@ const Anim = (() => {
     if (!e) { e = { im: new Image(), ok: false, p: null }; const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); e.p = new Promise(r => { e.im.onload = () => { e.ok = true; r(); }; e.im.onerror = () => r(); }); e.im.src = url; imgs.set(svg, e); }
     return e.ok ? e.im : null;
   }
-  const preload = () => { const L = []; ensure().actors.forEach(a => { img(a.svg); L.push(imgs.get(a.svg).p); }); segs().forEach(s => { if (s.sc && s.sc.card) { img(s.sc.card); L.push(imgs.get(s.sc.card).p); } }); return Promise.all(L); };
+  const preload = () => { const L = []; ensure().actors.forEach(a => { img(a.svg); L.push(imgs.get(a.svg).p); }); Object.keys(ICONS).forEach(k => { const v = iconSVG(k); img(v); L.push(imgs.get(v).p); }); segs().forEach(s => { if (s.sc && s.sc.card) { img(s.sc.card); L.push(imgs.get(s.sc.card).p); } }); return Promise.all(L); };
 
   const covering = () => !!(P.anim && P.anim.on && cur && cur.body !== 'narrator' && cur.body);
   function set(seg) { cur = seg && seg.sc && P.anim && P.anim.on ? seg.sc : null; t0 = performance.now(); const st = document.getElementById('stage'); if (st) st.classList.toggle('anim-cover', covering()); }
@@ -70,12 +113,28 @@ const Anim = (() => {
       ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, gy + 3, w * .5, H * .007, 0, 0, 7); ctx.fill(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(im, -w / 2, -ah, w, ah); ctx.restore();
     });
   }
+  function drawFx(ctx, W, H, age) {
+    const fx = cur.fx; if (!fx || fx === 'none') return; ctx.save(); const n = fx === 'stars' ? 40 : 70;
+    for (let i = 0; i < n; i++) { const r = (i * 9301 + 49297) % 233280 / 233280, r2 = (i * 7919 + 1237) % 10007 / 10007;
+      if (fx === 'snow') { const y = ((age * (50 + r * 70) + r2 * H) % H), x = (r * W + Math.sin(age + i) * 22 + W) % W; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(x, y, 3 + r2 * 5, 0, 7); ctx.fill(); }
+      else if (fx === 'rain') { const y = ((age * (700 + r * 400) + r2 * H) % H), x = (r * W * 1.2) % W; ctx.strokeStyle = 'rgba(190,215,255,.55)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 10, y + 36); ctx.stroke(); }
+      else if (fx === 'embers') { const y = H - ((age * (60 + r * 90) + r2 * H) % H), x = (r * W + Math.sin(age * 2 + i) * 18 + W) % W; ctx.fillStyle = `rgba(255,${120 + r2 * 100 | 0},40,.8)`; ctx.beginPath(); ctx.arc(x, y, 2 + r2 * 3, 0, 7); ctx.fill(); }
+      else { const x = r * W, y = r2 * H * .6, tw = .4 + .6 * Math.abs(Math.sin(age * 1.5 + i)); ctx.fillStyle = `rgba(255,255,255,${tw})`; ctx.beginPath(); ctx.arc(x, y, 2 + r * 2, 0, 7); ctx.fill(); } }
+    ctx.restore();
+  }
+  function drawProps(ctx, W, H, age) {
+    (cur.props || []).forEach((p, i) => { const im = img(iconSVG(p.k)); if (!im) return; const k = ease((age - i * .15) / .4); if (k <= 0) return; const S = W * .3 * (p.s || 1) * (.4 + .6 * k); let x = (p.x || .5) * W, y = (p.y || .32) * H, rot = 0, sc = 1;
+      if (p.k === 'fire') sc = 1 + Math.sin(age * 14) * .05; else if (p.k === 'skull' || p.k === 'warning') rot = Math.sin(age * 18) * .05; else if (p.k === 'clock') rot = Math.sin(age * 3) * .04; else y += Math.sin(age * 1.8 + i) * H * .006;
+      ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.4); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sc, sc); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = S * .08; ctx.drawImage(im, -S / 2, -S / 2, S, S); ctx.restore(); });
+  }
   function drawBg(ctx, W, H) { const c = ENV[cur.env] || ENV.dark, g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, c[0]); g.addColorStop(1, c[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
 
   // يرسم المشهد كاملاً (خلفية + جسم) عند التغطية، ثم الشارة والعنوان دائماً
   function draw(ctx, W, H) {
     if (!P.anim || !P.anim.on || !cur) return; const age = (performance.now() - t0) / 1000;
-    if (covering()) { drawBg(ctx, W, H); if (cur.body === 'card') drawCard(ctx, W, H, age); else if (cur.body === 'actors') drawActors(ctx, W, H, age); }
+    if (covering()) { const z = 1 + .06 * Math.min(1, age / 6), dir = cur.cam === 'out' ? -1 : 1, kz = dir > 0 ? z : 1.06 - (z - 1);
+      drawBg(ctx, W, H); ctx.save(); ctx.translate(W / 2, H * .55); ctx.scale(kz, kz); ctx.translate(-W / 2, -H * .55); drawFx(ctx, W, H, age);
+      if (cur.body === 'card') drawCard(ctx, W, H, age); else if (cur.body === 'actors') { drawProps(ctx, W, H, age); drawActors(ctx, W, H, age); } else drawProps(ctx, W, H, age); ctx.restore(); }
     drawBadge(ctx, W, H); drawBanner(ctx, W, H, age);
   }
   function loop() { raf = 0; if (!cv) return; const a = A(), ctx = cv.getContext('2d'); if (cv.width !== a.w) { cv.width = a.w; cv.height = a.h; } ctx.clearRect(0, 0, a.w, a.h); try { draw(ctx, a.w, a.h); } catch (e) { /* لقطة فاشلة */ } raf = requestAnimationFrame(loop); }
@@ -84,15 +143,28 @@ const Anim = (() => {
 
   /* ---------- الخطة ---------- */
   function localPlan(texts) {
-    const actors = [{ id: 'a1', name: 'الشخصية 1', jacket: '#b54a3a', pants: '#2b3a4a', hat: '#222831', skin: '#f2d6b8' }, { id: 'a2', name: 'الشخصية 2', jacket: '#3a6aa5', pants: '#3a3f2b', hat: 'none', skin: '#e8c5a0' }];
-    const scenes = texts.map((t, i) => { const num = (t.match(/[0-9٠-٩]+(?:[:.,][0-9٠-٩]+)*\s*\S*/) || [])[0] || ''; const emo = (segs()[i] && segs()[i].emotion) || 'neutral';
-      return { body: num ? 'card' : (i % 3 === 1 ? 'card' : 'actors'), big: num ? num.trim().slice(0, 24) : (i % 2 === 0 ? t.split(/\s+/).slice(0, 2).join(' ') : ''), env: 'dark', card: '', cardText: num ? num.trim() : t.split(/\s+/).slice(0, 2).join(' '), actors: [{ id: 'a1', x: .35, act: ACT_BY_EMO[emo] || 'idle' }, { id: 'a2', x: .68, act: 'idle' }] }; });
+    const bi = (P.script && P.script.bible) || {}, pn = (bi.protagonist && bi.protagonist.name) || '';
+    const actors = [{ id: 'a1', name: pn || 'البطل', jacket: '#b54a3a', pants: '#2b3a4a', hat: '#222831', skin: '#f2d6b8' }, { id: 'a2', name: 'شخصية أخرى', jacket: '#3a6aa5', pants: '#3a3f2b', hat: 'none', skin: '#e8c5a0' }];
+    const ENVS = [[/ثلج|جليد|صقيع|تجمد|برد/, 'snow', 'snow'], [/ليل|ظلام|عتمة|نجوم/, 'dark', 'stars'], [/بحر|سفين|موج|قارب/, 'sea', 'none'], [/صحراء|رمل|حر/, 'desert', 'none'], [/مدينة|شارع|مبنى/, 'city', 'none'], [/غرفة|بيت|منزل|ملجأ|مخبأ|داخل/, 'interior', 'none'], [/عاصف|مطر|رعد/, 'dark', 'rain'], [/نار|حريق/, 'dark', 'embers']];
+    let lastEnv = 'dark', lastFx = 'none', side = 0, lastKey = '';
+    const scenes = texts.map((raw, i) => {
+      const t = norm(raw), emo = (segs()[i] && segs()[i].emotion) || 'neutral', num = (t.match(/[0-9٠-٩]+(?:[:.,][0-9٠-٩]+)*\s*(?:[^\s\d]{1,12})?/) || [])[0] || '';
+      const env = ENVS.find(e => e[0].test(t)); if (env) { lastEnv = env[1]; lastFx = env[2]; }
+      const icons = KEYS.filter(k => k[1].test(t)).map(k => k[0]).filter(k => k !== lastKey).slice(0, 2); const act = (VERB.find(v => v[0].test(t)) || [])[1] || ACT_BY_EMO[emo] || 'idle';
+      const hasPerson = /هو |هي |قال|قالت|نظر|ركض|صرخ|حاول|وصل|رنا|طارق|أنا |نحن|ابتسم|فتح|سمع|رأى|شعر|يعلم|تعرف|كان /.test(t) || !!(pn && t.includes(norm(pn)));
+      const two = /و?قال له|قالت له|معاً|كلاهما|هما|بينهما|يتحدث|حوار|“|"/.test(raw) && i % 2 === 0;
+      let body = 'actors'; if (num && !icons.length) body = 'card'; else if (!hasPerson && icons.length && i % 3 === 0) body = 'none'; else if (num && i % 2 === 0) body = 'card';
+      const x1 = [.5, .36, .64][side++ % 3], actorsList = body === 'actors' ? (two ? [{ id: 'a1', x: .32, act }, { id: 'a2', x: .7, act: 'idle' }] : [{ id: 'a1', x: x1, act }]) : [];
+      const propX = x1 < .5 ? .72 : x1 > .5 ? .28 : .5, props = icons.map((k, n) => ({ k, x: body === 'none' ? .5 : (n ? .5 : propX), y: body === 'none' ? .4 : (n ? .2 : .32), s: body === 'none' ? 1.5 : 1 })); lastKey = icons[0] || lastKey;
+      const big = num ? num.trim().slice(0, 24) : (/^(scream|shock)$/.test(emo) ? raw.split(/\s+/).slice(0, 2).join(' ') : ''), cardText = num ? num.trim() : '';
+      return { body, big, env: lastEnv, fx: lastFx, props, card: '', cardText, cam: i % 2 ? 'out' : 'in', actors: actorsList };
+    });
     return { actors, scenes };
   }
   function applyPlan(plan) {
     const an = ensure(); const keep = an.actors.filter(a => a.custom);
     an.actors = keep.concat((plan.actors || []).filter(a => !keep.some(k => k.id === a.id)).map(a => ({ id: a.id, name: a.name || a.id, jacket: a.jacket, pants: a.pants, hat: a.hat, skin: a.skin, svg: actorSVG(a) })));
-    segs().forEach((s, i) => { const sc = (plan.scenes || [])[i]; if (!sc) return; s.sc = { body: sc.body || 'actors', big: sc.big || '', env: sc.env || 'dark', card: s.sc && s.sc.card && !sc.card ? s.sc.card : '', cardDesc: sc.card || '', cardText: sc.cardText || '', actors: (sc.actors || []).filter(x => an.actors.some(a => a.id === x.id)) }; });
+    segs().forEach((s, i) => { const sc = (plan.scenes || [])[i]; if (!sc) return; s.sc = { body: sc.body || 'actors', big: sc.big || '', env: sc.env || 'dark', fx: sc.fx || 'none', props: sc.props || [], cam: sc.cam || (i % 2 ? 'out' : 'in'), card: s.sc && s.sc.card && !sc.card ? s.sc.card : '', cardDesc: sc.card || '', cardText: sc.cardText || '', actors: (sc.actors || []).filter(x => an.actors.some(a => a.id === x.id)) }; });
   }
-  return { ENV_LABEL, ACT_LABEL, ensure, actorSVG, cleanSVG, img, preload, set, covering, draw, mount, start, localPlan, applyPlan, get current() { return cur; } };
+  return { iconSVG, ICONS, ICON_LABEL, ENV_LABEL, ACT_LABEL, ensure, actorSVG, cleanSVG, img, preload, set, covering, draw, mount, start, localPlan, applyPlan, get current() { return cur; } };
 })();

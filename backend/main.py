@@ -269,6 +269,9 @@ def clean_segments(items: Any, limit: int = 60) -> List[Dict[str, Any]]:
             continue
         text = re.sub(r'\[[^\]]*\]|\{[^}]*\}|<[^>]*>|\*+', ' ', str(it.get('text', '')))
         text = re.sub(r'^\s*(?:hook|intro|outro|scene|narrator|الخطاف|مشهد|المشهد|المقطع|الراوي)\s*\d*\s*[:：\-–]\s*', '', text, flags=re.I)
+        text = re.sub(r'^\s*["“]?[A-Za-z_]{3,24}["”]?\s*[:：]\s*', '', text)
+        text = re.sub(r'\s*["”]?\s*[:：]\s*["“]?[A-Za-z_]{3,24}["”]?\s*,?\s*$', '', text)
+        text = text.strip(' "“”,')
         text = re.sub(r'\s+', ' ', text).strip()
         if not text:
             continue
@@ -448,13 +451,20 @@ def story_prompt(req: PlotRequest):
 @app.post('/api/story/import')
 def story_import(req: ImportRequest):
     """يستقبل رد الشات الملصوق: JSON أو نصاً عادياً."""
+    raw = req.raw.strip()
+    looks_json = bool(re.match(r'^\s*[\[{`]', raw) or re.search(r'"(?:beats|stakes|segments|protagonist|logline)"\s*:', raw))
     try:
-        data = extract_json(req.raw)
+        data = extract_json(raw)
     except ValueError:
-        return {'ok': True, 'plain': True, 'script': req.raw.strip(), 'segments': [], 'issues': []}
-    segs = clean_segments(data.get('segments') if isinstance(data, dict) else data)
+        data = None
+    segs = clean_segments(data.get('segments') if isinstance(data, dict) else data) if data is not None else []
+    if not segs and looks_json:   # JSON ناقص أو مقطوع: نلتقط حقول text فقط
+        found = re.findall(r'"text"\s*:\s*"((?:[^"\\]|\\.)*)"(?:\s*,\s*"emotion"\s*:\s*"(\w+)")?', raw)
+        segs = clean_segments([{'text': t.replace('\\"', '"').replace('\\n', ' '), 'emotion': e or 'neutral'} for t, e in found])
+        if not segs:
+            raise HTTPException(422, 'الرد المنسوخ JSON غير مكتمل (غالباً قُطع في الشات). اطلب من Gemini: «أعد إرسال الرد كاملاً»، أو انسخ نص القصة فقط.')
     if not segs:
-        return {'ok': True, 'plain': True, 'script': req.raw.strip(), 'segments': [], 'issues': []}
+        return {'ok': True, 'plain': True, 'script': raw, 'segments': [], 'issues': []}
     issues = [str(i)[:240] for i in ((data.get('issues') if isinstance(data, dict) else []) or [])][:12]
     return {'ok': True, 'plain': False, 'segments': segs, 'script': segments_to_script(segs), 'issues': issues,
             'lint': lint_segments(segs), 'bible': data.get('bible') if isinstance(data, dict) else None}
@@ -548,25 +558,44 @@ def anim_svg(req: SvgRequest):
     return {'ok': True, 'svg': clean_svg(raw)}
 
 
+def _num(v, d):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return d
+
+
+ICON_KEYS = ('snow', 'cold', 'sun', 'fire', 'house', 'car', 'ship', 'plane', 'clock', 'battery', 'bolt', 'heart', 'skull', 'tree', 'mountain', 'key', 'door', 'box', 'phone', 'radio', 'storm', 'food', 'lamp', 'warning', 'map', 'money', 'shield', 'wave')
+
+
 class PlanRequest(BaseModel):
-    texts: List[str] = Field(min_length=1, max_length=80)
+    texts: List[str] = Field(min_length=1, max_length=30)
+    emotions: List[str] = Field(default_factory=list, max_length=30)
+    actors: List[Dict[str, Any]] = Field(default_factory=list, max_length=6)
+    context: str = Field(default='', max_length=900)
     style: str = Field(default='', max_length=200)
 
 
 @app.post('/api/anim/plan')
 def anim_plan(req: PlanRequest):
     texts = [re.sub(r'\s+', ' ', t).strip()[:300] for t in req.texts]
+    known = json.dumps(req.actors, ensure_ascii=False)[:1500] if req.actors else ''
     sysm = ('أنت مخرج أنيميشن لفيديوهات رواية قصصية عمودية قصيرة بشخصيات مجسّمة بلا ملامح وبطاقات توضيحية ورقية وعناوين كبيرة. '
             'حلّل النص واستخرج الشخصيات الظاهرة (حتى 5) وخطط لكل مقطع مشهداً. أخرج JSON فقط.')
     user = ('النص مقسّم إلى ' + str(len(texts)) + ' مقاطع:\n' + json.dumps(texts, ensure_ascii=False) +
             '\n\nالمطلوب JSON بالشكل: {"actors":[{"id":"a1","name":"الاسم","desc":"وصف قصير للملابس","jacket":"#hex","pants":"#hex","hat":"#hex أو none","skin":"#hex"}],'
             '"scenes":[{"i":0,"body":"actors|card|none","big":"كلمة أو رقم أو عبارة قصيرة للعنوان الكبير (≤3 كلمات) أو فارغ","env":"dark|snow|sea|interior|desert|city",'
+            '"fx":"none|snow|rain|embers|stars","props":[{"k":"' + '|'.join(ICON_KEYS) + '","x":0.5,"y":0.32}],'
             '"card":"وصف الرسم التوضيحي للبطاقة إن كان body=card","cardText":"نص قصير داخل البطاقة أو فارغ",'
             '"actors":[{"id":"a1","x":0.5,"act":"idle|shake|bounce|jump|fall|lean|run"}]}]}\n'
+            'المطلوب أن يحاكي المشهد ما يحدث في الجملة حرفياً: مكان الحدث (env وfx)، وأشياء الجملة (props: سيارة، باب، بطارية، ثلج…)، وفعل الشخصية (act). '
+            'لا تكرر المشهد نفسه في مقطعين متتاليين، ونوّع عدد الشخصيات (واحدة غالباً) ومواضعها، ولا تضع شخصية لا تظهر في الجملة. '
             'قواعد: عدد المشاهد = عدد المقاطع بنفس الترتيب (i من 0). نوّع body: البطاقة للمعلومات والأرقام والأشياء، actors لما تفعله الشخصيات. '
             'العنوان الكبير للكلمة المفتاحية في الجملة (رقم، زمن، مكان، مفاجأة). act يطابق الانفعال (shake للغضب والخوف، bounce للفرح، fall للسقوط). '
-            'x بين 0.2 و0.8. ' + (('الأسلوب: ' + req.style) if req.style else ''))
-    data = llm_json(sysm, user, 5000, 0.6)
+            'x بين 0.2 و0.8. ' + (('الأسلوب: ' + req.style) if req.style else '') +
+            (('\nسياق القصة: ' + req.context) if req.context else '') + (('\nانفعالات المقاطع بالترتيب: ' + json.dumps(req.emotions, ensure_ascii=False)) if req.emotions else '') +
+            (('\nالشخصيات المعتمدة (استعملها كما هي بنفس المعرّفات ولا تُرجع actors جديدة): ' + known) if known else ''))
+    data = llm_json(sysm, user, 6000, 0.6)
     if not isinstance(data, dict):
         raise HTTPException(502, 'رجع النموذج خطة غير مفهومة. جرّب مرة ثانية.')
     hexc = re.compile(r'^#[0-9a-fA-F]{6}$')
@@ -577,7 +606,9 @@ def anim_plan(req: PlanRequest):
         g = lambda k, d: (a.get(k) if isinstance(a.get(k), str) and (hexc.match(a.get(k)) or a.get(k) == 'none') else d)
         actors.append({'id': str(a.get('id') or 'a%d' % (len(actors) + 1))[:12], 'name': str(a.get('name') or '')[:30], 'desc': str(a.get('desc') or '')[:120],
                        'jacket': g('jacket', '#b54a3a'), 'pants': g('pants', '#2b3a4a'), 'hat': g('hat', 'none'), 'skin': g('skin', '#f2d6b8')})
-    ids = {a['id'] for a in actors}
+    if req.actors:
+        actors = [a for a in req.actors if isinstance(a, dict) and a.get('id')][:5]
+    ids = {str(a['id']) for a in actors}
     scenes = {}
     for sc in (data.get('scenes') or []):
         if not isinstance(sc, dict):
@@ -598,6 +629,8 @@ def anim_plan(req: PlanRequest):
                     xx = .5
                 acts.append({'id': str(x['id']), 'x': xx, 'act': x.get('act') if x.get('act') in ('idle', 'shake', 'bounce', 'jump', 'fall', 'lean', 'run') else 'idle'})
         scenes[i] = {'body': body, 'big': str(sc.get('big') or '')[:40], 'env': sc.get('env') if sc.get('env') in ('dark', 'snow', 'sea', 'interior', 'desert', 'city') else 'dark',
+                     'fx': sc.get('fx') if sc.get('fx') in ('none', 'snow', 'rain', 'embers', 'stars') else 'none',
+                     'props': [{'k': p['k'], 'x': max(.08, min(.92, _num(p.get('x'), .5))), 'y': max(.15, min(.6, _num(p.get('y'), .32)))} for p in (sc.get('props') or [])[:3] if isinstance(p, dict) and p.get('k') in ICON_KEYS],
                      'card': str(sc.get('card') or '')[:200], 'cardText': str(sc.get('cardText') or '')[:40], 'actors': acts}
     return {'ok': True, 'actors': actors, 'scenes': [scenes.get(i) for i in range(len(texts))]}
 

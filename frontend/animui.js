@@ -35,9 +35,11 @@ function renderAnimScene() {
   const box = document.getElementById('anScene'); if (!box) return; const an = Anim.ensure(), s = segs()[selSeg]; box.replaceChildren();
   if (!s) { box.innerHTML = '<p class="hint">لا يوجد مقطع محدد.</p>'; return; }
   const sc = s.sc || (s.sc = { body: 'narrator', big: '', env: 'dark', card: '', cardDesc: '', cardText: '', actors: [] }), opt = (o, v) => Object.entries(o).map(([k, l]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${l}</option>`).join('');
+  const FX = { none: 'بلا', snow: 'ثلج', rain: 'مطر', embers: 'جمر', stars: 'نجوم' }, CAM = { in: 'تقريب بطيء', out: 'ابتعاد بطيء' };
   const BODY = { narrator: 'الراوي (الشخصية الأساسية)', actors: 'مشهد بشخصيات', card: 'بطاقة ورقية', none: 'خلفية فقط' };
   box.innerHTML = `<label>نوع المشهد <select data-k="body">${opt(BODY, sc.body)}</select></label><label>العنوان الكبير (كلمة أو رقم) <input type="text" data-k="big" maxlength="40" value="${esc2(sc.big || '')}"></label>` +
-    `<label>الخلفية <select data-k="env">${opt(Anim.ENV_LABEL, sc.env || 'dark')}</select></label>`;
+    `<label>الخلفية <select data-k="env">${opt(Anim.ENV_LABEL, sc.env || 'dark')}</select></label><label>تأثير الجو <select data-k="fx">${opt(FX, sc.fx || 'none')}</select></label><label>حركة الكاميرا <select data-k="cam">${opt(CAM, sc.cam || 'in')}</select></label>`;
+  if (sc.body !== 'card') { const c = document.createElement('div'); c.className = 'card'; c.innerHTML = '<b>عناصر المشهد (أشياء الجملة)</b>' + (sc.props || []).map((p, i) => `<div class="arow" data-prop="${i}"><span>${esc2(Anim.ICON_LABEL[p.k] || p.k)}</span><input type="range" data-px min="8" max="92" value="${Math.round((p.x || .5) * 100)}" aria-label="المكان"><button type="button" data-pdel class="btnlink"><svg class="ic"><use href="#i-trash"/></svg></button></div>`).join('') + `<div class="steps"><select data-padd><option value="">+ أضف عنصراً…</option>${Object.keys(Anim.ICONS).map(k => `<option value="${k}">${esc2(Anim.ICON_LABEL[k] || k)}</option>`).join('')}</select></div>`; box.append(c); }
   if (sc.body === 'card') { const c = document.createElement('div'); c.className = 'card'; c.innerHTML = `<b>البطاقة</b><label>نص داخل البطاقة <input type="text" data-k="cardText" maxlength="40" value="${esc2(sc.cardText || '')}"></label><label>وصف الرسم <input type="text" data-k="cardDesc" maxlength="200" value="${esc2(sc.cardDesc || '')}" placeholder="مثلاً: سفينة حمراء على الماء"></label><div class="steps"><button type="button" data-ai class="primary"><svg class="ic"><use href="#i-spark"/></svg> ارسم بالذكاء الاصطناعي</button><button type="button" data-up><svg class="ic"><use href="#i-upload"/></svg> ارفع SVG</button><button type="button" data-clr>مسح الرسم</button></div>`; box.append(c); }
   if (sc.body === 'actors') {
     const c = document.createElement('div'); c.className = 'card'; c.innerHTML = '<b>الشخصيات في هذا المقطع</b>';
@@ -47,9 +49,12 @@ function renderAnimScene() {
   const redo = () => { touch(true); Anim.set(s); };
   box.oninput = box.onchange = e => {
     const k = e.target.dataset.k; if (k) { sc[k] = e.target.value; if (k === 'body') { renderAnimScene(); } redo(); return; }
+    if (e.target.matches('[data-padd]')) { if (e.target.value) { (sc.props = sc.props || []).push({ k: e.target.value, x: .5, y: .32, s: 1 }); renderAnimScene(); redo(); } return; }
+    const prow = e.target.closest('[data-prop]'); if (prow && e.target.matches('[data-px]')) { sc.props[+prow.dataset.prop].x = e.target.value / 100; redo(); return; }
     const row = e.target.closest('.arow'); if (!row) return; const id = row.dataset.id; sc.actors = (sc.actors || []).filter(x => x.id !== id);
     if (row.querySelector('[data-in]').checked) sc.actors.push({ id, x: row.querySelector('[data-x]').value / 100, act: row.querySelector('[data-act]').value }); redo();
   };
+  box.querySelectorAll('[data-pdel]').forEach(b => { b.onclick = () => { sc.props.splice(+b.closest('[data-prop]').dataset.prop, 1); renderAnimScene(); redo(); }; });
   const ai = box.querySelector('[data-ai]'); if (ai) {
     ai.onclick = async () => { const d = (sc.cardDesc || sc.cardText || s.text).slice(0, 200); ai.disabled = true; setStatus('جارٍ رسم البطاقة…'); try { const r = await apiPost('/api/anim/svg', { kind: 'card', desc: d }); sc.card = r.svg; await Anim.preload(); redo(); setStatus('تم رسم البطاقة'); } catch (e) { setStatus('تعذّر الرسم: ' + e.message + ' (ارفع SVG أو اكتفِ بنص داخل البطاقة)'); } finally { ai.disabled = false; } };
     box.querySelector('[data-up]').onclick = () => $('anCardFile').click(); box.querySelector('[data-clr]').onclick = () => { sc.card = ''; redo(); };
@@ -62,7 +67,12 @@ bind('anBadge', el => { Anim.ensure().badge = el.value; touch(true); });
 
 $('anPlan').onclick = async () => {
   const list = segs(); if (!list.length) { setStatus('حلّل النص أولاً من تبويب القصة'); return; } const btn = $('anPlan'); btn.disabled = true; const an = Anim.ensure(); an.on = true; $('anOn').checked = true; setStatus('جارٍ تحليل المشاهد والشخصيات…');
-  let plan, ai = true; try { plan = await apiPost('/api/anim/plan', { texts: list.map(x => x.text) }); } catch (e) { ai = false; plan = Anim.localPlan(list.map(x => x.text)); $('anInfo').textContent = 'تعذّر الكاتب الذكي (' + e.message + ')، فاستُخدمت خطة تلقائية بسيطة يمكنك تعديلها.'; }
+  let plan, ai = true;
+  try {   // دفعات من 25 مقطعاً مع تمرير الشخصيات السابقة لتبقى متسقة
+    const bi = (P.script && P.script.bible) || {}, ctxt = [bi.logline, bi.setting, bi.protagonist && bi.protagonist.name].filter(Boolean).join(' | ').slice(0, 800); let actors = [], scenes = [];
+    for (let k = 0; k < list.length; k += 25) { setStatus(`جارٍ تحليل المشاهد ${Math.min(k + 25, list.length)}/${list.length}…`); const part = list.slice(k, k + 25), r = await apiPost('/api/anim/plan', { texts: part.map(x => x.text), emotions: part.map(x => x.emotion || 'neutral'), actors: actors.map(a => ({ id: a.id, name: a.name, desc: a.desc })), context: ctxt });
+      if (!actors.length) actors = r.actors || []; scenes = scenes.concat(r.scenes || []); }
+    plan = { actors, scenes }; } catch (e) { ai = false; plan = Anim.localPlan(list.map(x => x.text)); $('anInfo').textContent = 'تعذّر الكاتب الذكي (' + e.message + ')، فاستُخدمت خطة تلقائية بسيطة يمكنك تعديلها.'; }
   Anim.applyPlan(plan); if (ai) $('anInfo').textContent = 'تم: ' + (plan.actors || []).length + ' شخصيات و' + list.length + ' مشهداً. عدّل أي مقطع من الأسفل، وارسم البطاقات بالذكاء الاصطناعي.'; touch(true);
   renderAnimActors(); renderAnimScene(); Anim.set(list[selSeg] || list[0]); await Anim.preload(); btn.disabled = false; setStatus('جُهّزت المشاهد. اضغط تشغيل');
 };
