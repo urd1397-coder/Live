@@ -13,7 +13,7 @@ const EMO_META = {
 function newProject() {
   const aspect = '9:16';
   return {
-    v: 2, kind: 'live-studio-project', name: 'مشروع جديد', aspect, bg: { type: 'preset', preset: 'studio' }, desk: true,
+    v: 2, kind: 'live-studio-project', type: '', name: 'مشروع جديد', aspect, bg: { type: 'preset', preset: 'studio' }, desk: true,
     char: { mode: 'builtin', skin: {}, headphones: true, images: {}, svgText: '', layout: { ...Scene.autoLayout(aspect), flip: false } },
     texts: [{ id: 't' + Date.now(), text: 'LIVE', x: .2, y: .07, size: 6, color: '#ff5bd8', font: 'Cairo', glow: true }],
     caps: { on: true, size: 4.2, y: 82, color: '#ffffff', hl: '#ffd34d', box: true },
@@ -298,13 +298,13 @@ function loadProject(d) {
   if (!Scene.ASPECTS[P.aspect]) P.aspect = '9:16';
   if (P.bg.type === 'image' && !String(P.bg.src || '').startsWith('data:image/')) P.bg = { type: 'preset', preset: 'studio' };
   if (!Array.isArray(P.texts)) P.texts = base.texts; selText = null; stopPlayback && stopPlayback();
+  if (typeof Workspace !== 'undefined') Workspace.adopt();
   syncAll(); renderAll(); save();
 }
-$('btnNew').onclick = () => { if (confirm('بدء مشروع جديد؟ لن يُحفظ ما لم تنزّله بزر «حفظ».')) { P = newProject(); selText = null; stopPlayback && stopPlayback(); syncAll(); renderAll(); save(); } };
 
 /* ---------- إقلاع ---------- */
 (async function boot() {
   try { const raw = await DB.get('autosave'); if (raw) { const d = JSON.parse(raw); if (d && d.kind === 'live-studio-project') { const base = newProject(); P = { ...base, ...d, char: { ...base.char, ...d.char, images: cleanImages(d.char && d.char.images), layout: { ...base.char.layout, ...((d.char || {}).layout || {}) } }, caps: { ...base.caps, ...d.caps }, voice: { ...base.voice, ...d.voice }, script: { ...base.script, ...d.script } }; if (!Scene.ASPECTS[P.aspect]) P.aspect = '9:16'; } } } catch (e) { /* مشروع جديد */ }
-  await Voice.init(); syncAll(); renderAll(); window.addEventListener('resize', fit); setTimeout(fit, 60);
+  await Voice.init(); syncAll(); renderAll(); if (typeof Workspace !== 'undefined') await Workspace.start(); window.addEventListener('resize', fit); setTimeout(fit, 60);
   document.fonts && document.fonts.ready.then(() => { renderTexts(); });
 })();

@@ -89,36 +89,66 @@ const Exporter = (() => {
   }
   const serverVoice = () => P.script.segments.length > 0 && P.script.segments.every(x => x.clip);
 
+  /* ---------- تقسيم القصة إلى أجزاء (Part 1, 2, 3…) ---------- */
+  const estDur = x => Math.max(1, (x.text.split(/\s+/).length * .4) / (P.voice.rate || 1)) + (x.pause_ms || 0) / 1000;
+  function splitParts(n) {
+    const list = segs(), N = Math.max(1, Math.min(n | 0 || 1, list.length)); if (N === 1) return [{ a: 0, b: list.length }];
+    const d = list.map(estDur), total = d.reduce((p, c) => p + c, 0), cuts = []; let acc = 0, k = 1;
+    for (let i = 0; i < list.length - 1 && k < N; i++) { acc += d[i]; const need = list.length - 1 - i - (N - k); if (acc >= total * k / N - d[i] / 2 || need <= 0) { cuts.push(i + 1); k++; } }
+    while (cuts.length < N - 1) cuts.push(Math.min(list.length - 1, (cuts[cuts.length - 1] || 0) + 1));
+    const edges = [0, ...cuts, list.length]; return edges.slice(0, -1).map((a, i) => ({ a, b: edges[i + 1], dur: d.slice(a, edges[i + 1]).reduce((p, c) => p + c, 0) }));
+  }
+  const fmt = t => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`;
+  let partLabel = '', partUntil = 0;
+  function drawPartLabel(ctx, W, H) {
+    if (!partLabel || performance.now() > partUntil) return; const k = Math.min(1, (partUntil - performance.now()) / 400), fs = W * .05; ctx.save(); ctx.globalAlpha = k; ctx.direction = 'rtl'; ctx.font = `800 ${fs}px Cairo, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(partLabel).width + fs * 1.6, h = fs * 1.9, x = (W - w) / 2, y = H * .22; ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, h / 2) : ctx.rect(x, y, w, h); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(partLabel, W / 2, y + h / 2 + 2); ctx.restore();
+  }
+
   async function run(shortSide) {
     if (running) return; if (!segs().length) { setStatus('لا يوجد نص لتصديره'); return; }
     const mt = pickMime(); if (!mt) { setStatus('متصفحك لا يدعم تسجيل الفيديو. استخدم Chrome.'); return; }
+    const parts = splitParts(+$('expParts').value || 1), withLabel = $('expPartBadge').checked && parts.length > 1;
     if (!serverVoice() && !confirm('صوت المتصفح لا يمكن تسجيله داخل الفيديو، فسيخرج الفيديو بدون صوت.\\nلصوت داخل الفيديو سجّل صوتك لكل المقاطع (تبويب الصوت). متابعة بدون صوت؟')) return;
-    running = true; aborted = false; const btn = $('tExport'); btn.disabled = true;
+    if (parts.length > 1 && !confirm(`سيُنتَج ${parts.length} فيديوهات (Part 1 إلى ${parts.length}) وتُنزَّل واحداً بعد الآخر. أبقِ هذا التبويب ظاهراً حتى تنتهي كلها. متابعة؟`)) return;
+    running = true; aborted = false; const btn = $('tExport'); btn.disabled = true; let done = 0;
     try {
       const a = A(), q = shortSide / Math.min(a.w, a.h), cw = Math.round(a.w * q / 2) * 2, ch = Math.round(a.h * q / 2) * 2;
       setStatus('جارٍ التجهيز…'); try { await Promise.all(['800 40px Cairo', '800 40px Tajawal', '800 40px Lalezar'].map(f => document.fonts.load(f))); } catch (e) { /* خطوط غير متاحة */ }
       await Anim.preload(); const st = await prepare(a.w, a.h), cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const out = cv.getContext('2d'), bk = document.createElement('canvas'); bk.width = cw; bk.height = ch; const ctx = bk.getContext('2d');  // نرسم على لوحة خلفية ثم ننسخ دفعة واحدة كي لا تُلتقط لقطة نصف مرسومة
-      const stream = cv.captureStream(30), as = serverVoice() ? Voice.captureStream() : null; if (as) as.getAudioTracks().forEach(t => stream.addTrack(t));
-      const chunks = [], rec = new MediaRecorder(stream, { mimeType: mt.m, videoBitsPerSecond: shortSide >= 1000 ? 8e6 : 5e6 }); rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-      const stopped = new Promise(r => rec.onstop = r); stopPlayback(); Voice.unlock(); let drawing = true, frames = 0;
-      const draw = async () => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cw, ch); ctx.setTransform(cw / a.w, 0, 0, ch / a.h, 0, 0); const cover = Anim.covering(); if (!cover) { drawBg(ctx, a.w, a.h, st); await drawChar(ctx, a.w, a.h); if (st.props) ctx.drawImage(st.props, 0, 0, a.w, a.h); drawTexts(ctx, a.w, a.h); } Anim.draw(ctx, a.w, a.h); drawCaption(ctx, a.w, a.h); out.drawImage(bk, 0, 0); frames++; };
-      if (as) { await Voice.prepare(segs().map(x => ({ text: x.text, opts: voiceOpts(x) })), (n, t) => setStatus(`جارٍ تجهيز الصوت كاملاً قبل التسجيل… ${n}/${t}`), segs().length); if (aborted) { running = false; btn.disabled = false; return; } }
-      await draw(); rec.start(500); setStatus('جارٍ التسجيل… أبقِ هذا التبويب ظاهراً'); await wait(350);
-      const loop = (async () => { while (drawing) { try { await draw(); } catch (e) { /* لقطة فاشلة: نكمل */ } await nextFrame(); } })();
-      await playFrom(0); await wait(700); drawing = false; await loop; rec.stop(); await stopped; Voice.releaseCapture();
-      if (aborted) { setStatus('أُلغي التصدير'); return; }
-      const blob = new Blob(chunks, { type: mt.m.split(';')[0] }), url = URL.createObjectURL(blob), l = document.createElement('a'); l.href = url; l.download = safeName(P.name) + '.' + mt.ext; document.body.append(l); l.click(); setTimeout(() => { URL.revokeObjectURL(url); l.remove(); }, 4000);
-      setStatus(`تم التصدير: ${cw}×${ch} · ${(blob.size / 1048576).toFixed(1)}MB · ${mt.ext.toUpperCase()}${as ? '' : ' (بدون صوت)'}`);
+      const draw = async () => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cw, ch); ctx.setTransform(cw / a.w, 0, 0, ch / a.h, 0, 0); const cover = Anim.covering(); if (!cover) { drawBg(ctx, a.w, a.h, st); await drawChar(ctx, a.w, a.h); if (st.props) ctx.drawImage(st.props, 0, 0, a.w, a.h); drawTexts(ctx, a.w, a.h); } Anim.draw(ctx, a.w, a.h); drawCaption(ctx, a.w, a.h); drawPartLabel(ctx, a.w, a.h); out.drawImage(bk, 0, 0); };
+      for (let pi = 0; pi < parts.length; pi++) {
+        if (aborted) break; const part = parts[pi], tag = parts.length > 1 ? ` (جزء ${pi + 1}/${parts.length})` : '';
+        const stream = cv.captureStream(30), as = serverVoice() ? Voice.captureStream() : null; if (as) as.getAudioTracks().forEach(t => stream.addTrack(t));
+        const chunks = [], rec = new MediaRecorder(stream, { mimeType: mt.m, videoBitsPerSecond: shortSide >= 1000 ? 8e6 : 5e6 }); rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+        const stopped = new Promise(r => rec.onstop = r); stopPlayback(); Voice.unlock(); let drawing = true;
+        if (as) { const sub = segs().slice(part.a, part.b); await Voice.prepare(sub.map(x => ({ text: x.text, opts: voiceOpts(x) })), (n, t) => setStatus(`جارٍ تجهيز الصوت كاملاً قبل التسجيل${tag}… ${n}/${t}`), sub.length); if (aborted) break; }
+        partLabel = withLabel ? `الجزء ${pi + 1} من ${parts.length}` : ''; partUntil = performance.now() + 3200 + 350;
+        await draw(); rec.start(500); setStatus('جارٍ التسجيل' + tag + '… أبقِ هذا التبويب ظاهراً'); await wait(350); partUntil = performance.now() + 3000;
+        const loop = (async () => { while (drawing) { try { await draw(); } catch (e) { /* لقطة فاشلة: نكمل */ } await nextFrame(); } })();
+        await playFrom(part.a, part.b); await wait(700); drawing = false; await loop; rec.stop(); await stopped; Voice.releaseCapture(); partLabel = '';
+        if (aborted) break;
+        const blob = new Blob(chunks, { type: mt.m.split(';')[0] }), url = URL.createObjectURL(blob), l = document.createElement('a'); l.href = url; l.download = safeName(P.name) + (parts.length > 1 ? '-part' + (pi + 1) : '') + '.' + mt.ext; document.body.append(l); l.click(); setTimeout(() => { URL.revokeObjectURL(url); l.remove(); }, 4000);
+        done++; setStatus(`تم تصدير${tag}: ${cw}×${ch} · ${(blob.size / 1048576).toFixed(1)}MB · ${mt.ext.toUpperCase()}${as ? '' : ' (بدون صوت)'}`); if (pi < parts.length - 1) await wait(900);
+      }
+      if (aborted) { setStatus(done ? `أُلغي التصدير بعد ${done} من ${parts.length} أجزاء` : 'أُلغي التصدير'); return; }
+      if (parts.length > 1) setStatus(`تم تصدير ${parts.length} أجزاء`);
     } catch (e) { setStatus('فشل التصدير: ' + e.message); Voice.releaseCapture(); }
     finally { running = false; btn.disabled = false; }
+    if (done && !aborted && typeof Workspace !== 'undefined') await Workspace.afterDownload(done > 1 ? 'الفيديوهات' : 'الفيديو');
+  }
+  function refreshParts() {
+    const n = +$('expParts').value || 1, el = $('expPartInfo'); if (!segs().length) { el.textContent = ''; return; } const parts = splitParts(n);
+    el.textContent = parts.length < n ? `أقصى عدد أجزاء ممكن لهذا النص: ${parts.length}` : (parts.length === 1 ? `فيديو واحد (~${fmt(parts[0].dur || segs().reduce((p, x) => p + estDur(x), 0))})` : parts.map((p, i) => `الجزء ${i + 1}: المقاطع ${p.a + 1}–${p.b} (~${fmt(p.dur)})`).join(' · '));
   }
   function refreshInfo() {
-    const el = $('expInfo'), n = segs().length, ok = serverVoice();
+    refreshParts(); const el = $('expInfo'), n = segs().length, ok = serverVoice();
     if (!n) { el.className = 'banner warn'; el.textContent = 'لا يوجد نص بعد. اكتب القصة وحلّلها أولاً من تبويب «القصة».'; }
     else if (ok) { el.className = 'banner ok'; el.textContent = `جاهز: ${n} مقطع. الصوت سيدخل داخل الفيديو.`; }
     else { el.className = 'banner warn'; el.textContent = `${n} مقطع. صوت المتصفح لا يمكن تسجيله، فسيخرج الفيديو بدون صوت (يمكنك تسجيل شاشتك مع الصوت أثناء التشغيل). لصوت داخل الفيديو سجّل صوتك لكل المقاطع من تبويب «الصوت».`; }
   }
   $('tabs').addEventListener('click', e => { if (e.target.closest('[data-tab=export]')) refreshInfo(); });
+  $('expParts').addEventListener('input', refreshParts);
   $('tStop').addEventListener('click', () => { if (running) aborted = true; });
   $('tExport').onclick = () => run(+$('expQ').value);
   return { run, get running() { return running; } };

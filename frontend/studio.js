@@ -62,16 +62,17 @@ function tick() {
   const b = document.querySelectorAll('.blk')[player.idx]; if (b) { const s = segs()[player.idx], el = (performance.now() - player.segT0) / 1000; b.style.setProperty('--p', clamp(el / Analysis.estimate(s, P.voice.rate), 0, 1)); }
   tickRaf = requestAnimationFrame(tick);
 }
-async function playFrom(i) {
+async function playFrom(i, to) {
   const list = segs(); if (!list.length) { setStatus('لا يوجد نص للتشغيل بعد'); return; }
   stopPlayback(); const id = ++player.run; player.playing = true; player.t0 = performance.now(); Voice.unlock(); setPlayBtn(); tick();
-  { const from = clamp(i, 0, list.length - 1), items = list.slice(from).map(x => ({ text: x.text, opts: voiceOpts(x) }));
+  const end = clamp(to == null ? list.length : to, 1, list.length);
+  { const from = clamp(i, 0, list.length - 1), items = list.slice(from, end).map(x => ({ text: x.text, opts: voiceOpts(x) }));
     const showLoad = (n, t) => { if (id !== player.run) return; $('loadOv').hidden = false; $('loadTxt').textContent = `جارٍ تحميل الفيديو (صوت وصورة)… ${n}/${t}`; $('loadBar').style.width = (t ? n / t * 100 : 0) + '%'; setStatus(`جارٍ التحميل ${n}/${t}`); };
     if (items.some(x => x.opts.clip) && items.length) showLoad(0, items.length);
     if (typeof Anim !== 'undefined' && P.anim && P.anim.on) { showLoad(0, items.length); await Anim.preload(); }
     const failed = await Voice.prepare(items, showLoad, items.length); $('loadOv').hidden = true;
     if (id !== player.run) return; if (failed) setStatus(`تعذّر تجهيز صوت ${failed} مقطع، وسيُقرأ بصوت المتصفح بدلاً منه`); }
-  for (let k = clamp(i, 0, list.length - 1); k < list.length; k++) {
+  for (let k = clamp(i, 0, list.length - 1); k < end; k++) {
     if (id !== player.run) return; player.idx = k; player.segT0 = performance.now(); selectSeg(k, { scroll: true });
     const s = list[k], nxt = list[k + 1]; setStatus(`المقطع ${k + 1} من ${list.length} · ${EMO_META[s.emotion][0]} ${EMO_META[s.emotion][1]}`);
     setCaption(s.text, s.emphasis); Characters.pose(s.emotion, s.intensity); if (s.emotion !== 'neutral' && s.intensity > .55) Characters.fx();

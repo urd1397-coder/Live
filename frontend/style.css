@@ -74,7 +74,7 @@ h3{margin:18px 0 6px;font-size:15px}
 .seg-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.seg-btns button{padding:7px 10px;font-size:13px}
 
 /* اللوحة */
-.tabs{display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:5}
+.tabs{display:flex;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:5}
 .tabs button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 2px 7px;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--mut);font-size:12px;font-weight:600}
 .tabs button i{font-style:normal;font-size:19px;line-height:1.1}
 .tabs button.on{color:#fff;border-bottom-color:var(--acc);background:#1b1a2e}
@@ -184,3 +184,16 @@ button .ic{margin-inline-end:.3em}
 .anrow img{width:36px;height:60px;object-fit:contain;background:#0e0f14;border-radius:6px}.anrow .cols{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.anrow input[type=color]{width:30px;height:26px;padding:0}.anrow input[type=text]{min-width:0;width:100%}
 .anscene{display:grid;gap:8px}.anscene .card{background:#15152a;border:1px solid var(--line);border-radius:10px;padding:8px;display:grid;gap:6px}
 .anscene .arow{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;align-items:center}
+
+.typeov{position:fixed;inset:0;z-index:100;background:rgba(8,8,16,.92);display:flex;align-items:center;justify-content:center;padding:16px}.typeov[hidden]{display:none}
+.typebox{width:min(440px,100%);display:grid;gap:10px;background:var(--panel,#15152a);border:1px solid var(--line);border-radius:16px;padding:18px}
+.typebox h2{margin:0;font-size:20px}.typebox p{margin:0;color:var(--mut);font-size:13px;line-height:1.7}
+.typebox button[data-type]{display:grid;gap:4px;text-align:right;padding:14px;border-radius:12px;background:#1c1b33;border:1px solid var(--line);color:#fff}
+.typebox button[data-type] b{font-size:16px}.typebox button[data-type] span{color:var(--mut);font-size:12px}.typebox button[data-type]:hover{border-color:var(--acc)}
+.typechip{font-size:11px;padding:3px 8px;border-radius:999px;background:#2a2850;color:#cfcaff;white-space:nowrap}
+body.type-animation [data-tab=char],body.type-animation [data-tab=scene],body.type-animation [data-tab=live]{display:none}
+body:not(.type-animation) [data-tab=anim]{display:none}
+body.type-reaction [data-tab=live]{display:none}
+body.type-animation #anOnRow,body.type-animation #kindBtns{display:none}
+body.type-reaction #kindBtns,body.type-narrator button[data-kind=reaction],body.type-animation button[data-kind=reaction]{display:none}
+.tabs button{flex:1 1 0;min-width:0}

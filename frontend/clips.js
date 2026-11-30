@@ -9,6 +9,8 @@ const Clips = (() => {
   async function put(blob, id) { id = id || uid(); mem.set(id, blob); bufs.delete(id); try { await tx('readwrite', s => s.put(blob, id)); } catch (e) { /* نبقيه في الذاكرة */ } return id; }
   async function blob(id) { if (mem.has(id)) return mem.get(id); try { const b = await tx('readonly', s => s.get(id)); if (b) mem.set(id, b); return b || null; } catch (e) { return null; } }
   async function del(id) { mem.delete(id); bufs.delete(id); try { await tx('readwrite', s => s.delete(id)); } catch (e) { /* لا شيء */ } }
+  async function prune(keep) { const db = await open().catch(() => null); if (!db) return 0; const keys = await new Promise(r => { const q = db.transaction('clips').objectStore('clips').getAllKeys(); q.onsuccess = () => r(q.result || []); q.onerror = () => r([]); }); let n = 0; for (const k of keys) if (!keep.has(k)) { await del(k); n++; } for (const k of [...mem.keys()]) if (!keep.has(k)) { mem.delete(k); bufs.delete(k); } return n; }
+  async function clearAll() { mem.clear(); bufs.clear(); try { await tx('readwrite', s => s.clear()); } catch (e) { /* لا شيء */ } }
   // decodeAudioData يحتاج ArrayBuffer: دالة منفصلة لوضوح الكود
   async function decode(b) { const ab = await b.arrayBuffer(), ctx = Voice.audioContext(); return new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej)); }
   async function getBuffer(id) {
@@ -49,5 +51,5 @@ const Clips = (() => {
     const pad = Math.round(.12 / .02), out = chunks.map(c => { const a = Math.max(0, c[0] - pad) * fr, b = Math.min(rms.length, c[1] + pad) * fr; return wavBlob(x.slice(a, Math.min(x.length, b)), rate); });
     return { clips: out, found, total: buf.duration };
   }
-  return { decode, wavBlob, mono, put, blob, del, buffer: getBuffer, toDataURL, fromDataURL, startRec, stopRec, split, get recording() { return !!rec; } };
+  return { prune, clearAll, decode, wavBlob, mono, put, blob, del, buffer: getBuffer, toDataURL, fromDataURL, startRec, stopRec, split, get recording() { return !!rec; } };
 })();
