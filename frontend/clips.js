@@ -49,5 +49,5 @@ const Clips = (() => {
     const pad = Math.round(.12 / .02), out = chunks.map(c => { const a = Math.max(0, c[0] - pad) * fr, b = Math.min(rms.length, c[1] + pad) * fr; return wavBlob(x.slice(a, Math.min(x.length, b)), rate); });
     return { clips: out, found, total: buf.duration };
   }
-  return { put, blob, del, buffer: getBuffer, toDataURL, fromDataURL, startRec, stopRec, split, get recording() { return !!rec; } };
+  return { decode, wavBlob, mono, put, blob, del, buffer: getBuffer, toDataURL, fromDataURL, startRec, stopRec, split, get recording() { return !!rec; } };
 })();

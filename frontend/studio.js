@@ -4,7 +4,7 @@ let selSeg = -1, player = { run: 0, playing: false, idx: 0, t0: 0 }, beatTimer =
 const LEAD = { shock: 260, scream: 220, laugh: 180, angry: 120, scared: 140 };   // يتفاعل بوجهه قبل أن ينطق
 const segs = () => P.script.segments;
 const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-const norm = s => ({ text: String(s.text || '').trim(), emotion: Characters.EMOS.includes(s.emotion) ? s.emotion : 'neutral', intensity: clamp(+s.intensity || .5, 0, 1), pause_ms: clamp(Number.isFinite(+s.pause_ms) ? +s.pause_ms : 280, 0, 2500), emphasis: Array.isArray(s.emphasis) ? s.emphasis.filter(w => typeof w === 'string') : [], forced: !!s.forced, voice: typeof s.voice === 'string' ? s.voice : '', clip: typeof s.clip === 'string' ? s.clip : '' });
+const norm = s => ({ text: String(s.text || '').trim(), emotion: Characters.EMOS.includes(s.emotion) ? s.emotion : 'neutral', intensity: clamp(+s.intensity || .5, 0, 1), pause_ms: clamp(Number.isFinite(+s.pause_ms) ? +s.pause_ms : 280, 0, 2500), emphasis: Array.isArray(s.emphasis) ? s.emphasis.filter(w => typeof w === 'string') : [], forced: !!s.forced, voice: typeof s.voice === 'string' ? s.voice : '', clip: typeof s.clip === 'string' ? s.clip : '', clip0: typeof s.clip0 === 'string' ? s.clip0 : '', sc: s.sc && typeof s.sc === 'object' ? s.sc : null, orig: typeof s.orig === 'string' ? s.orig : '' });
 const voiceOpts = s => ({ voice: s.voice || P.voice.key, rate: P.voice.rate, emotion: s.emotion, intensity: s.intensity, pitch: P.voice.pitch || 1, clip: s.clip || '' });
 
 /* ---------- الخط الزمني ---------- */
@@ -25,6 +25,7 @@ function renderTimeline() {
 $('tlTrack').addEventListener('click', e => { const b = e.target.closest('.blk'); if (b) selectSeg(+b.dataset.i); });
 function selectSeg(i, o = {}) {
   selSeg = i; document.querySelectorAll('.blk').forEach((b, k) => { b.classList.toggle('sel', k === i); b.classList.toggle('now', player.playing && k === player.idx); });
+  if (typeof Anim !== 'undefined') Anim.set(segs()[i]); if (typeof renderAnimScene === 'function') renderAnimScene();
   showSegEditor(); const b = document.querySelectorAll('.blk')[i]; if (b && o.scroll) b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
 }
 function showSegEditor() {
@@ -67,6 +68,7 @@ async function playFrom(i) {
   { const from = clamp(i, 0, list.length - 1), items = list.slice(from).map(x => ({ text: x.text, opts: voiceOpts(x) }));
     const showLoad = (n, t) => { if (id !== player.run) return; $('loadOv').hidden = false; $('loadTxt').textContent = `جارٍ تحميل الفيديو (صوت وصورة)… ${n}/${t}`; $('loadBar').style.width = (t ? n / t * 100 : 0) + '%'; setStatus(`جارٍ التحميل ${n}/${t}`); };
     if (items.some(x => x.opts.clip) && items.length) showLoad(0, items.length);
+    if (typeof Anim !== 'undefined' && P.anim && P.anim.on) { showLoad(0, items.length); await Anim.preload(); }
     const failed = await Voice.prepare(items, showLoad, items.length); $('loadOv').hidden = true;
     if (id !== player.run) return; if (failed) setStatus(`تعذّر تجهيز صوت ${failed} مقطع، وسيُقرأ بصوت المتصفح بدلاً منه`); }
   for (let k = clamp(i, 0, list.length - 1); k < list.length; k++) {
@@ -225,3 +227,36 @@ bind('clipSplit', async el => {
   } catch (e) { setStatus('تعذّر التقسيم: ' + e.message); }
 }, 'change');
 $('clipClearAll').onclick = () => { segs().forEach(s => { if (s.clip) { Clips.del(s.clip); s.clip = ''; } }); touch(true); showSegEditor(); setStatus('حُذفت كل التسجيلات من المقاطع'); };
+
+
+/* ---------- تحويل صوتك إلى شخصيات (طفل، امرأة، عجوز…) ---------- */
+bind('clipFxAmt', el => { $('clipFxV').textContent = (+el.value).toFixed(2); });
+async function fxApply(s, key, amt) {
+  const src = s.clip0 || s.clip, b = await Clips.blob(src); if (!b) throw new Error('التسجيل الأصلي غير موجود');
+  const out = await VoiceFX.process(b, key, amt), nid = await Clips.put(out);
+  if (!s.clip0) s.clip0 = s.clip; else if (s.clip && s.clip !== s.clip0) Clips.del(s.clip);
+  s.clip = nid;
+}
+$('clipFxBtn').onclick = async () => {
+  const list = $('clipFxAll').checked ? segs().filter(x => x.clip) : [segs()[selSeg]].filter(x => x && x.clip);
+  if (!list.length) { setStatus('سجّل أو ارفع صوتك لهذا المقطع أولاً'); return; }
+  const btn = $('clipFxBtn'); btn.disabled = true; const key = $('clipFx').value, amt = +$('clipFxAmt').value;
+  try { for (let i = 0; i < list.length; i++) { setStatus(`جارٍ تحويل الصوت ${i + 1}/${list.length}…`); await new Promise(r => setTimeout(r, 30)); await fxApply(list[i], key, amt); }
+    touch(true); showClipInfo(segs()[selSeg]); setStatus(`تم تحويل ${list.length} مقطع إلى «${VoiceFX.PRESETS[key].label}». اضغط «سماع».`); }
+  catch (e) { setStatus('تعذّر التحويل: ' + e.message); } finally { btn.disabled = false; }
+};
+$('clipFxUndo').onclick = () => {
+  const list = $('clipFxAll').checked ? segs().filter(x => x.clip0) : [segs()[selSeg]].filter(x => x && x.clip0);
+  if (!list.length) { setStatus('لا يوجد تحويل لإرجاعه'); return; }
+  list.forEach(s => { if (s.clip && s.clip !== s.clip0) Clips.del(s.clip); s.clip = s.clip0; s.clip0 = ''; }); touch(true); showClipInfo(segs()[selSeg]); setStatus('عاد الصوت الأصلي');
+};
+
+
+/* ---------- لهجة النص ---------- */
+$('dlGo').onclick = async () => {
+  const list = segs(); if (!list.length) { setStatus('حلّل النص أولاً من تبويب القصة'); return; } const btn = $('dlGo'); btn.disabled = true; setStatus('جارٍ تحويل النص إلى اللهجة…');
+  try { const r = await apiPost('/api/story/dialect', { texts: list.map(s => s.orig || s.text), dialect: $('dlSel').value });
+    list.forEach((s, i) => { if (!s.orig) s.orig = s.text; s.text = r.texts[i]; }); touch(true); showSegEditor(); setStatus('تم تحويل النص إلى ' + $('dlSel').value + '. اضغط تشغيل واسمع'); }
+  catch (e) { setStatus('تعذّر التحويل: ' + e.message); } finally { btn.disabled = false; }
+};
+$('dlBack').onclick = () => { const list = segs().filter(s => s.orig); if (!list.length) { setStatus('لا يوجد تحويل لإرجاعه'); return; } list.forEach(s => { s.text = s.orig; delete s.orig; }); touch(true); showSegEditor(); setStatus('عاد النص الأصلي'); };

@@ -97,11 +97,11 @@ const Exporter = (() => {
     try {
       const a = A(), q = shortSide / Math.min(a.w, a.h), cw = Math.round(a.w * q / 2) * 2, ch = Math.round(a.h * q / 2) * 2;
       setStatus('جارٍ التجهيز…'); try { await Promise.all(['800 40px Cairo', '800 40px Tajawal', '800 40px Lalezar'].map(f => document.fonts.load(f))); } catch (e) { /* خطوط غير متاحة */ }
-      const st = await prepare(a.w, a.h), cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const out = cv.getContext('2d'), bk = document.createElement('canvas'); bk.width = cw; bk.height = ch; const ctx = bk.getContext('2d');  // نرسم على لوحة خلفية ثم ننسخ دفعة واحدة كي لا تُلتقط لقطة نصف مرسومة
+      await Anim.preload(); const st = await prepare(a.w, a.h), cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const out = cv.getContext('2d'), bk = document.createElement('canvas'); bk.width = cw; bk.height = ch; const ctx = bk.getContext('2d');  // نرسم على لوحة خلفية ثم ننسخ دفعة واحدة كي لا تُلتقط لقطة نصف مرسومة
       const stream = cv.captureStream(30), as = serverVoice() ? Voice.captureStream() : null; if (as) as.getAudioTracks().forEach(t => stream.addTrack(t));
       const chunks = [], rec = new MediaRecorder(stream, { mimeType: mt.m, videoBitsPerSecond: shortSide >= 1000 ? 8e6 : 5e6 }); rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
       const stopped = new Promise(r => rec.onstop = r); stopPlayback(); Voice.unlock(); let drawing = true, frames = 0;
-      const draw = async () => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cw, ch); ctx.setTransform(cw / a.w, 0, 0, ch / a.h, 0, 0); drawBg(ctx, a.w, a.h, st); await drawChar(ctx, a.w, a.h); if (st.props) ctx.drawImage(st.props, 0, 0, a.w, a.h); drawTexts(ctx, a.w, a.h); drawCaption(ctx, a.w, a.h); out.drawImage(bk, 0, 0); frames++; };
+      const draw = async () => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cw, ch); ctx.setTransform(cw / a.w, 0, 0, ch / a.h, 0, 0); const cover = Anim.covering(); if (!cover) { drawBg(ctx, a.w, a.h, st); await drawChar(ctx, a.w, a.h); if (st.props) ctx.drawImage(st.props, 0, 0, a.w, a.h); drawTexts(ctx, a.w, a.h); } Anim.draw(ctx, a.w, a.h); drawCaption(ctx, a.w, a.h); out.drawImage(bk, 0, 0); frames++; };
       if (as) { await Voice.prepare(segs().map(x => ({ text: x.text, opts: voiceOpts(x) })), (n, t) => setStatus(`جارٍ تجهيز الصوت كاملاً قبل التسجيل… ${n}/${t}`), segs().length); if (aborted) { running = false; btn.disabled = false; return; } }
       await draw(); rec.start(500); setStatus('جارٍ التسجيل… أبقِ هذا التبويب ظاهراً'); await wait(350);
       const loop = (async () => { while (drawing) { try { await draw(); } catch (e) { /* لقطة فاشلة: نكمل */ } await nextFrame(); } })();

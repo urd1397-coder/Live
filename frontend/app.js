@@ -18,6 +18,7 @@ function newProject() {
     texts: [{ id: 't' + Date.now(), text: 'LIVE', x: .2, y: .07, size: 6, color: '#ff5bd8', font: 'Cairo', glow: true }],
     caps: { on: true, size: 4.2, y: 82, color: '#ffffff', hl: '#ffd34d', box: true },
     voice: { key: '', rate: 1, pitch: 1 },
+    anim: { on: false, badge: '', actors: [] },
     script: { segments: [], bible: null, topic: '', kind: 'story', tone: 'ساخر وخفيف', dialect: 'بيضاء', len: 16, notes: '' }
   };
 }
@@ -275,13 +276,14 @@ function syncAll() {
   const c = P.caps; $('capOn').checked = c.on; $('capSize').value = c.size; $('capY').value = c.y; $('capColor').value = c.color; $('capHl').value = c.hl; $('capBox').checked = c.box;
   P.voice.pitch = P.voice.pitch || 1; $('pitch').value = P.voice.pitch; $('pitchV').textContent = (+P.voice.pitch).toFixed(2); $('rate').value = P.voice.rate; $('rateV').textContent = (+P.voice.rate).toFixed(2); refreshVoiceList();
   if (typeof syncStoryCtl === 'function') syncStoryCtl();
+  if (typeof Anim !== 'undefined') { Anim.ensure(); if (typeof syncAnimUI === 'function') syncAnimUI(); }
 }
 function renderAll() { fit(); renderBg(); renderProps(); applyChar(); renderTexts(); renderCapStyle(); setCaption('', []); if (typeof renderTimeline === 'function') renderTimeline(); }
 
 /* ---------- مشروع: جديد / حفظ / فتح ---------- */
 bind('projName', el => { P.name = el.value; save(); });
 $('btnSave').onclick = async () => {
-  const clips = {}; for (const sg of (P.script.segments || [])) if (sg.clip) { const b = await Clips.blob(sg.clip); if (b) clips[sg.clip] = await Clips.toDataURL(b); }
+  const clips = {}; for (const sg of (P.script.segments || [])) for (const cid of [sg.clip, sg.clip0]) if (cid && !clips[cid]) { const b = await Clips.blob(cid); if (b) clips[cid] = await Clips.toDataURL(b); }
   download(safeName(P.name) + '.livestudio.json', JSON.stringify(Object.keys(clips).length ? { ...P, clips } : P));
 };
 $('btnOpen').onclick = () => $('fileOpen').click();

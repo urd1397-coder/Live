@@ -9,8 +9,8 @@ const Voice = (() => {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rnd = (a, b) => a + Math.random() * (b - a);
   const DELTA = {  // [سرعة, طبقة] نسب صغيرة
-    excited: [.07, .07], sad: [-.1, -.06], angry: [.05, -.05], scared: [.08, .07], shock: [.03, .06], think: [-.07, -.01], serious: [-.04, -.05],
-    laugh: [.04, .05], scream: [.07, .08], sassy: [-.03, .03], mocking: [.02, .05], neutral: [0, 0]
+    excited: [.1, .1], sad: [-.14, -.08], angry: [.09, -.04], scared: [.12, .12], shock: [.05, .09], think: [-.07, -.01], serious: [-.05, -.06],
+    laugh: [.06, .07], scream: [.12, .16], sassy: [-.03, .03], mocking: [.02, .05], neutral: [0, 0]
   };
   const AR = { SA: 'السعودية', EG: 'مصر', AE: 'الإمارات', KW: 'الكويت', QA: 'قطر', BH: 'البحرين', OM: 'عُمان', YE: 'اليمن', SY: 'سوريا', LB: 'لبنان', JO: 'الأردن', IQ: 'العراق', LY: 'ليبيا', TN: 'تونس', DZ: 'الجزائر', MA: 'المغرب', SD: 'السودان', PS: 'فلسطين', XA: 'عامة' };
   const SAMPLES = { ar: 'أهلاً بكم، هذا صوتي في الاستوديو. جرّبوا السرعة التي تناسب القصة.', en: 'Hello everyone, this is my voice in the studio. Let us tell a story.', fr: 'Bonjour à tous, voici ma voix dans le studio.', es: 'Hola a todos, esta es mi voz en el estudio.', de: 'Hallo zusammen, das ist meine Stimme im Studio.', tr: 'Herkese merhaba, bu stüdyodaki sesim.' };
@@ -76,7 +76,7 @@ const Voice = (() => {
         const u = new SpeechSynthesisUtterance(ph), lastPh = i === list.length - 1;
         u.lang = v ? v.lang : 'ar-SA'; if (v) u.voice = v;
         u.rate = clamp(base * (1 + rnd(-.03, .03)) * (lastPh ? .96 : 1), .6, 1.6);
-        u.pitch = clamp(basePitch * (1 + rnd(-.025, .025)) + (/[؟?]$/.test(ph) ? .07 : /!$/.test(ph) ? .04 : 0), .7, 1.4);
+        u.volume = /^(scream|angry|excited)$/.test(o.emotion) ? 1 : /^(sad|think|scared)$/.test(o.emotion) ? .85 : .95; u.pitch = clamp(basePitch * (1 + rnd(-.025, .025)) + (/[؟?]$/.test(ph) ? .07 : /!$/.test(ph) ? .04 : 0), .7, 1.55);
         let done = false; const end = () => { if (!done) { done = true; clearTimeout(g); res(); } }; const g = setTimeout(end, ph.length * 180 + 3000);
         u.onboundary = () => { lastBoundary = Date.now(); pulse = 1; }; u.onend = end; u.onerror = end; speechSynthesis.speak(u);
       });

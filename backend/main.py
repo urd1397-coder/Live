@@ -483,6 +483,125 @@ def mock_chat(payload: ChatRequest):
 
 # ------------------------------------------------------------------ الصوت
 # ------------------------------------------------------------------ الواجهة
+
+# ------------------------------------------------------------------ لهجات + أنيميشن
+
+class DialectRequest(BaseModel):
+    texts: List[str] = Field(min_length=1, max_length=80)
+    dialect: str = Field(min_length=2, max_length=40)
+
+
+@app.post('/api/story/dialect')
+def story_dialect(req: DialectRequest):
+    texts = [re.sub(r'\s+', ' ', t).strip()[:400] for t in req.texts]
+    sysm = ('أنت لغوي يحوّل نصاً عربياً فصيحاً إلى اللهجة المطلوبة ليقرأه محرك نطق آلي. اكتب بالإملاء الصوتي الذي ينطقه المحرك قريباً من اللهجة '
+            '(مثلاً: كلمات اللهجة الشائعة، حذف أو تبديل الأحرف التي تُنطق مختلفاً، بلا تشكيل إلا للضرورة). حافظ على المعنى والترتيب وعدد الجمل وعلامات الترقيم، '
+            'ولا تضف شرحاً ولا وسوماً ولا أقواساً ولا كلمات إنجليزية. إن كانت الجملة بلهجتها أصلاً فاتركها.')
+    user = ('اللهجة المطلوبة: ' + req.dialect + '\nحوّل كل عنصر في القائمة إلى هذه اللهجة، وأعد JSON فقط بالشكل {"texts":["..."]} وبنفس عدد العناصر ' + str(len(texts)) + ':\n' +
+            json.dumps(texts, ensure_ascii=False))
+    data = llm_json(sysm, user, 4000, 0.4)
+    out = data.get('texts') if isinstance(data, dict) else data
+    if not isinstance(out, list) or len(out) != len(texts):
+        raise HTTPException(502, 'رجع النموذج عدداً مختلفاً من الجمل. جرّب مرة ثانية.')
+    clean = []
+    for orig, t in zip(texts, out):
+        t = re.sub(r'\[[^\]]*\]|\{[^}]*\}|<[^>]*>|\*+', ' ', str(t))
+        t = re.sub(r'\s+', ' ', t).strip()
+        clean.append(t[:400] if t else orig)
+    return {'ok': True, 'texts': clean}
+
+
+SVG_BAD = re.compile(r'<\s*(script|foreignObject|iframe|object|embed|audio|video|link|meta|style)\b[\s\S]*?(?:<\s*/\s*\1\s*>|/>)|\son\w+\s*=\s*("[^"]*"|\'[^\']*\')|(?:xlink:)?href\s*=\s*("(?!#)[^"]*"|\'(?!#)[^\']*\')|javascript:', re.I)
+
+
+def clean_svg(raw: str) -> str:
+    m = re.search(r'<svg[\s\S]*?</svg>', raw or '', re.I)
+    if not m:
+        raise HTTPException(502, 'لم يرجع النموذج رسماً صالحاً. جرّب مرة ثانية.')
+    svg = SVG_BAD.sub('', m.group(0))
+    if 'viewBox' not in svg:
+        svg = re.sub(r'<svg', '<svg viewBox="0 0 100 100"', svg, count=1, flags=re.I)
+    if 'xmlns' not in svg:
+        svg = re.sub(r'<svg', '<svg xmlns="http://www.w3.org/2000/svg"', svg, count=1, flags=re.I)
+    if len(svg) > 60000:
+        raise HTTPException(502, 'الرسم كبير جداً. جرّب وصفاً أبسط.')
+    return svg
+
+
+class SvgRequest(BaseModel):
+    kind: str = Field(default='card', pattern='^(card|actor)$')
+    desc: str = Field(min_length=2, max_length=300)
+    colors: str = Field(default='', max_length=80)
+
+
+@app.post('/api/anim/svg')
+def anim_svg(req: SvgRequest):
+    if req.kind == 'actor':
+        spec = ('شخصية واقفة بنمط ستيكمان مجسّم مسطّح: رأس دائري بلا أي ملامح (لا عيون ولا فم ولا أنف)، جسم وأطراف سميكة بألوان ملابس مسطحة، مظهر نظيف. '
+                'viewBox="0 0 100 200" والقدمان عند الأسفل (y=198) والشخصية في الوسط. ')
+    else:
+        spec = ('رسم توضيحي مسطّح بسيط (إنفوغرافيك) داخل بطاقة، بخطوط سميكة وألوان قليلة هادئة وخلفية شفافة، بلا نصوص طويلة (كلمة أو رقم قصير كحد أقصى). '
+                'viewBox="0 0 100 100". ')
+    sysm = ('أنت رسّام SVG. أخرج SVG واحداً فقط، بلا شرح ولا سياج كود. ' + spec + 'ممنوع: script, style, foreignObject, الصور الخارجية, href. استعمل الأشكال الأساسية فقط (rect, circle, ellipse, path, line, polygon, g).')
+    user = 'ارسم: ' + req.desc + (('\nالألوان: ' + req.colors) if req.colors else '')
+    raw = call_llm(sysm, user, 3500, 0.6, False)
+    return {'ok': True, 'svg': clean_svg(raw)}
+
+
+class PlanRequest(BaseModel):
+    texts: List[str] = Field(min_length=1, max_length=80)
+    style: str = Field(default='', max_length=200)
+
+
+@app.post('/api/anim/plan')
+def anim_plan(req: PlanRequest):
+    texts = [re.sub(r'\s+', ' ', t).strip()[:300] for t in req.texts]
+    sysm = ('أنت مخرج أنيميشن لفيديوهات رواية قصصية عمودية قصيرة بشخصيات مجسّمة بلا ملامح وبطاقات توضيحية ورقية وعناوين كبيرة. '
+            'حلّل النص واستخرج الشخصيات الظاهرة (حتى 5) وخطط لكل مقطع مشهداً. أخرج JSON فقط.')
+    user = ('النص مقسّم إلى ' + str(len(texts)) + ' مقاطع:\n' + json.dumps(texts, ensure_ascii=False) +
+            '\n\nالمطلوب JSON بالشكل: {"actors":[{"id":"a1","name":"الاسم","desc":"وصف قصير للملابس","jacket":"#hex","pants":"#hex","hat":"#hex أو none","skin":"#hex"}],'
+            '"scenes":[{"i":0,"body":"actors|card|none","big":"كلمة أو رقم أو عبارة قصيرة للعنوان الكبير (≤3 كلمات) أو فارغ","env":"dark|snow|sea|interior|desert|city",'
+            '"card":"وصف الرسم التوضيحي للبطاقة إن كان body=card","cardText":"نص قصير داخل البطاقة أو فارغ",'
+            '"actors":[{"id":"a1","x":0.5,"act":"idle|shake|bounce|jump|fall|lean|run"}]}]}\n'
+            'قواعد: عدد المشاهد = عدد المقاطع بنفس الترتيب (i من 0). نوّع body: البطاقة للمعلومات والأرقام والأشياء، actors لما تفعله الشخصيات. '
+            'العنوان الكبير للكلمة المفتاحية في الجملة (رقم، زمن، مكان، مفاجأة). act يطابق الانفعال (shake للغضب والخوف، bounce للفرح، fall للسقوط). '
+            'x بين 0.2 و0.8. ' + (('الأسلوب: ' + req.style) if req.style else ''))
+    data = llm_json(sysm, user, 5000, 0.6)
+    if not isinstance(data, dict):
+        raise HTTPException(502, 'رجع النموذج خطة غير مفهومة. جرّب مرة ثانية.')
+    hexc = re.compile(r'^#[0-9a-fA-F]{6}$')
+    actors = []
+    for a in (data.get('actors') or [])[:5]:
+        if not isinstance(a, dict):
+            continue
+        g = lambda k, d: (a.get(k) if isinstance(a.get(k), str) and (hexc.match(a.get(k)) or a.get(k) == 'none') else d)
+        actors.append({'id': str(a.get('id') or 'a%d' % (len(actors) + 1))[:12], 'name': str(a.get('name') or '')[:30], 'desc': str(a.get('desc') or '')[:120],
+                       'jacket': g('jacket', '#b54a3a'), 'pants': g('pants', '#2b3a4a'), 'hat': g('hat', 'none'), 'skin': g('skin', '#f2d6b8')})
+    ids = {a['id'] for a in actors}
+    scenes = {}
+    for sc in (data.get('scenes') or []):
+        if not isinstance(sc, dict):
+            continue
+        try:
+            i = int(sc.get('i'))
+        except (TypeError, ValueError):
+            continue
+        if not 0 <= i < len(texts):
+            continue
+        body = sc.get('body') if sc.get('body') in ('actors', 'card', 'none') else 'actors'
+        acts = []
+        for x in (sc.get('actors') or [])[:5]:
+            if isinstance(x, dict) and str(x.get('id')) in ids:
+                try:
+                    xx = max(.1, min(.9, float(x.get('x', .5))))
+                except (TypeError, ValueError):
+                    xx = .5
+                acts.append({'id': str(x['id']), 'x': xx, 'act': x.get('act') if x.get('act') in ('idle', 'shake', 'bounce', 'jump', 'fall', 'lean', 'run') else 'idle'})
+        scenes[i] = {'body': body, 'big': str(sc.get('big') or '')[:40], 'env': sc.get('env') if sc.get('env') in ('dark', 'snow', 'sea', 'interior', 'desert', 'city') else 'dark',
+                     'card': str(sc.get('card') or '')[:200], 'cardText': str(sc.get('cardText') or '')[:40], 'actors': acts}
+    return {'ok': True, 'actors': actors, 'scenes': [scenes.get(i) for i in range(len(texts))]}
+
+
 @app.get('/')
 def home():
     return FileResponse(FRONTEND / 'index.html', headers={'Cache-Control': 'no-cache'})
