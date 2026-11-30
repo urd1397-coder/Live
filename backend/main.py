@@ -568,6 +568,10 @@ def _num(v, d):
 ICON_KEYS = ('snow', 'cold', 'sun', 'fire', 'house', 'car', 'ship', 'plane', 'clock', 'battery', 'bolt', 'heart', 'skull', 'tree', 'mountain', 'key', 'door', 'box', 'phone', 'radio', 'storm', 'food', 'lamp', 'warning', 'map', 'money', 'shield', 'wave')
 
 
+ACTS = ('idle', 'talk', 'walk', 'run', 'shake', 'cold', 'bounce', 'jump', 'fall', 'lean', 'point', 'handsup', 'sit', 'crouch', 'think')
+INFO_KINDS = ('clock', 'battery', 'bar', 'line', 'thermo', 'counter', 'map', 'check')
+
+
 class PlanRequest(BaseModel):
     texts: List[str] = Field(min_length=1, max_length=30)
     emotions: List[str] = Field(default_factory=list, max_length=30)
@@ -584,15 +588,18 @@ def anim_plan(req: PlanRequest):
             'حلّل النص واستخرج الشخصيات الظاهرة (حتى 5) وخطط لكل مقطع مشهداً. أخرج JSON فقط.')
     user = ('النص مقسّم إلى ' + str(len(texts)) + ' مقاطع:\n' + json.dumps(texts, ensure_ascii=False) +
             '\n\nالمطلوب JSON بالشكل: {"actors":[{"id":"a1","name":"الاسم","desc":"وصف قصير للملابس","jacket":"#hex","pants":"#hex","hat":"#hex أو none","skin":"#hex"}],'
-            '"scenes":[{"i":0,"body":"actors|card|none","big":"كلمة أو رقم أو عبارة قصيرة للعنوان الكبير (≤3 كلمات) أو فارغ","env":"dark|snow|sea|interior|desert|city",'
+            '"scenes":[{"i":0,"hook":false,"end":false,"shot":"wide|mid|close|low","info":{"kind":"clock|battery|bar|line|thermo|counter|map|check","value":"الرقم/النص","label":"نص قصير","data":[أرقام للأعمدة/المنحنى],"items":["بنود القائمة"]},"body":"actors|card|none","big":"كلمة أو رقم أو عبارة قصيرة للعنوان الكبير (≤3 كلمات) أو فارغ","env":"dark|snow|sea|interior|desert|city",'
             '"fx":"none|snow|rain|embers|stars","props":[{"k":"' + '|'.join(ICON_KEYS) + '","x":0.5,"y":0.32}],'
             '"card":"وصف الرسم التوضيحي للبطاقة إن كان body=card","cardText":"نص قصير داخل البطاقة أو فارغ",'
-            '"actors":[{"id":"a1","x":0.5,"act":"idle|shake|bounce|jump|fall|lean|run"}]}]}\n'
+            '"actors":[{"id":"a1","x":0.5,"act":"idle|talk|walk|run|shake|cold|bounce|jump|fall|lean|point|handsup|sit|crouch|think"}]}]}\n'
             'المطلوب أن يحاكي المشهد ما يحدث في الجملة حرفياً: مكان الحدث (env وfx)، وأشياء الجملة (props: سيارة، باب، بطارية، ثلج…)، وفعل الشخصية (act). '
             'لا تكرر المشهد نفسه في مقطعين متتاليين، ونوّع عدد الشخصيات (واحدة غالباً) ومواضعها، ولا تضع شخصية لا تظهر في الجملة. '
             'قواعد: عدد المشاهد = عدد المقاطع بنفس الترتيب (i من 0). نوّع body: البطاقة للمعلومات والأرقام والأشياء، actors لما تفعله الشخصيات. '
             'العنوان الكبير للكلمة المفتاحية في الجملة (رقم، زمن، مكان، مفاجأة). act يطابق الانفعال (shake للغضب والخوف، bounce للفرح، fall للسقوط). '
-            'x بين 0.2 و0.8. ' + (('الأسلوب: ' + req.style) if req.style else '') +
+            'x بين 0.2 و0.8. '
+            'بنية الفيديو: المشهد 0 هو الهوك (hook=true): أقوى جملة/رقم/سؤال صادم في القصة يُعرض في أول ثانيتين مع shot=close وbig عنوان صادم ≤4 كلمات؛ ثم تصعيد التوتر (أرقام تتناقص، مهل تقترب) ثم ذروة ثم خاتمة مفتوحة، والمشهد الأخير end=true. '
+            'استعمل info كلما ذُكر رقم أو زمن أو مسافة أو حرارة أو نسبة (clock للمهلة، battery للنسبة، thermo للحرارة، map للمسافة، bar/line للمقارنة، counter لرقم صادم، check لقائمة) مع قيمة دقيقة من النص. '
+            'نوّع اللقطات shot (عام للوحدة، قريب للانفعال، منخفضة للتهديد) ولا تكرر نفس اللقطة مرتين متتاليتين. act يطابق الفعل: walk يمشي، sit يجلس، point يشير، cold يرتجف من البرد، crouch يختبئ، handsup يرفع يديه، think يفكر، talk يتحدث. ' + (('الأسلوب: ' + req.style) if req.style else '') +
             (('\nسياق القصة: ' + req.context) if req.context else '') + (('\nانفعالات المقاطع بالترتيب: ' + json.dumps(req.emotions, ensure_ascii=False)) if req.emotions else '') +
             (('\nالشخصيات المعتمدة (استعملها كما هي بنفس المعرّفات ولا تُرجع actors جديدة): ' + known) if known else ''))
     data = llm_json(sysm, user, 6000, 0.6)
@@ -627,8 +634,13 @@ def anim_plan(req: PlanRequest):
                     xx = max(.1, min(.9, float(x.get('x', .5))))
                 except (TypeError, ValueError):
                     xx = .5
-                acts.append({'id': str(x['id']), 'x': xx, 'act': x.get('act') if x.get('act') in ('idle', 'shake', 'bounce', 'jump', 'fall', 'lean', 'run') else 'idle'})
-        scenes[i] = {'body': body, 'big': str(sc.get('big') or '')[:40], 'env': sc.get('env') if sc.get('env') in ('dark', 'snow', 'sea', 'interior', 'desert', 'city') else 'dark',
+                acts.append({'id': str(x['id']), 'x': xx, 'act': x.get('act') if x.get('act') in ACTS else 'idle'})
+        inf = sc.get('info') if isinstance(sc.get('info'), dict) and sc['info'].get('kind') in INFO_KINDS else None
+        if inf:
+            inf = {'kind': inf['kind'], 'value': str(inf.get('value') or '')[:30], 'label': str(inf.get('label') or '')[:30],
+                   'data': [_num(v, 0) for v in (inf.get('data') or [])[:6]] if isinstance(inf.get('data'), list) else [],
+                   'items': [str(v)[:30] for v in (inf.get('items') or [])[:5]] if isinstance(inf.get('items'), list) else []}
+        scenes[i] = {'hook': bool(sc.get('hook')), 'end': bool(sc.get('end')), 'shot': sc.get('shot') if sc.get('shot') in ('wide', 'mid', 'close', 'low') else 'mid', 'info': inf, 'body': body, 'big': str(sc.get('big') or '')[:40], 'env': sc.get('env') if sc.get('env') in ('dark', 'snow', 'sea', 'interior', 'desert', 'city') else 'dark',
                      'fx': sc.get('fx') if sc.get('fx') in ('none', 'snow', 'rain', 'embers', 'stars') else 'none',
                      'props': [{'k': p['k'], 'x': max(.08, min(.92, _num(p.get('x'), .5))), 'y': max(.15, min(.6, _num(p.get('y'), .32)))} for p in (sc.get('props') or [])[:3] if isinstance(p, dict) and p.get('k') in ICON_KEYS],
                      'card': str(sc.get('card') or '')[:200], 'cardText': str(sc.get('cardText') or '')[:40], 'actors': acts}

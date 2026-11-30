@@ -5,8 +5,8 @@ const Anim = (() => {
   const ENV = { dark: ['#0a141d', '#16293b'], snow: ['#7e97aa', '#dde7ee'], sea: ['#08202f', '#14587a'], interior: ['#262a31', '#4b5059'], desert: ['#c98f4a', '#f1d296'], city: ['#0e1019', '#2c3148'] };
   const ICON_LABEL = { snow: 'ثلج', cold: 'برد', sun: 'شمس', fire: 'نار', house: 'بيت', car: 'سيارة', ship: 'سفينة', plane: 'طائرة', clock: 'ساعة', battery: 'بطارية', bolt: 'برق/كهرباء', heart: 'قلب', skull: 'خطر', tree: 'شجرة', mountain: 'جبل', key: 'مفتاح', door: 'باب', box: 'صندوق', phone: 'هاتف', radio: 'راديو', storm: 'عاصفة', food: 'طعام', lamp: 'مصباح', warning: 'تحذير', map: 'خريطة', money: 'مال', shield: 'درع', wave: 'موج' };
   const ENV_LABEL = { dark: 'ليل', snow: 'ثلج', sea: 'بحر', interior: 'داخلي', desert: 'صحراء', city: 'مدينة' };
-  const ACT_LABEL = { idle: 'واقف', shake: 'يرتجف/يغضب', bounce: 'يقفز فرحاً', jump: 'يقفز', fall: 'يسقط', lean: 'يميل', run: 'يركض' };
-  const ACT_BY_EMO = { angry: 'shake', scared: 'shake', scream: 'shake', laugh: 'bounce', excited: 'bounce', shock: 'jump', sad: 'lean', think: 'lean' };
+  const ACT_LABEL = Figure.POSES;
+  const ACT_BY_EMO = { angry: 'shake', scared: 'cold', scream: 'handsup', laugh: 'bounce', excited: 'bounce', shock: 'jump', sad: 'lean', think: 'think' };
   const BANNERS = [['#2f6fe4', '#fff'], ['#f2f2f2', '#111'], ['#e23b3b', '#fff'], ['#facc15', '#111'], ['#1c1f26', '#fff']];
   let cur = null, t0 = 0, cv = null, raf = 0; const imgs = new Map();
   const ease = t => { t = Math.max(0, Math.min(1, t)); const c = 1.70158; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
@@ -51,7 +51,7 @@ const Anim = (() => {
     ['plane', /طائر|طيران|مطار|مروحي/], ['clock', /ساع|دقيق|ثاني|وقت|مهلة|ينتهي|ليلة|يوم/], ['skull', /موت|مات|يموت|قتل|جثة|هلاك|ميت|مقتل/], ['heart', /قلب|حب|أحب|اشتاق|عاطف/], ['warning', /خطر|تحذير|إنذار|كارثة|انهيار/],
     ['phone', /هاتف|جوال|اتصال|مكالم|رسالة/], ['radio', /راديو|إشارة|بث|نداء|لاسلكي/], ['map', /خريط|اتجاه|شمال|جنوب|مسار|طريق|ممر/], ['food', /طعام|أكل|جوع|جائع|خبز|مؤن|غذاء/], ['lamp', /ضوء|نور|مصباح|ظلام|عتمة|مظلم/],
     ['money', /مال|دولار|ثمن|ذهب|ثروة/], ['shield', /حماي|يحمي|أمان|درع/], ['mountain', /جبل|قمة|منحدر|تلة/], ['tree', /شجر|غابة|أشجار/], ['sun', /شمس|صباح|فجر|ضحى/], ['box', /صندوق|حقيبة|طرد|علبة/]];
-  const VERB = [[/سقط|يسقط|انهار|ينهار|وقع|تعثر|انزلق/, 'fall'], [/ركض|يركض|هرب|يهرب|فرّ|اندفع|عدا|يجري|جرى/, 'run'], [/صرخ|يصرخ|غضب|يغضب|ارتجف|يرتجف|خاف|يخاف|ارتعد|يرتعش|ترتجف/, 'shake'], [/قفز|يقفز|ثب/, 'jump'], [/ضحك|يضحك|فرح|يفرح|ابتهج|انتصر/, 'bounce'], [/حزن|بكى|يبكي|حزين|تعب|استسلم|انحنى/, 'lean']];
+  const VERB = [[/سقط|يسقط|انهار|ينهار|وقع|تعثر|انزلق/, 'fall'], [/ركض|يركض|هرب|يهرب|فرّ|اندفع|عدا|يجري|جرى/, 'run'], [/يتجمد|تجمد|ارتجف من البرد|يرتجف من البرد|البرد القارس|برد/, 'cold'], [/صرخ|يصرخ|غضب|يغضب|ارتجف|يرتجف|خاف|يخاف|ارتعد|يرتعش|ترتجف/, 'shake'], [/قفز|يقفز|ثب/, 'jump'], [/رفع يديه|انتصر|ينتصر|استسلم|يستسلم/, 'handsup'], [/ضحك|يضحك|فرح|يفرح|ابتهج/, 'bounce'], [/جلس|يجلس|قعد|ينتظر|انتظر/, 'sit'], [/اختبأ|يختبئ|زحف|انحنى|ينحني/, 'crouch'], [/أشار|يشير|هناك|لاحظ|انظر|ينظر إلى/, 'point'], [/مشى|يمشي|سار|يسير|توجه|اقترب|يقترب|تقدم/, 'walk'], [/فكر|يفكر|تساءل|يتساءل|ربما|يتذكر|تذكر/, 'think'], [/حزن|بكى|يبكي|حزين|تعب/, 'lean'], [/قال|قالت|يقول|همس|تحدث|سأل|أجاب/, 'talk']];
   const norm = t => String(t).replace(/[ً-ْـ]/g, '');
 
   function ensure() {
@@ -96,6 +96,7 @@ const Anim = (() => {
     ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, 0, fs * .05); ctx.restore();
   }
   function drawCard(ctx, W, H, age) {
+    if (!cur.card && cur.info && cur.info.kind) { World.info(ctx, W, H, cur.info, age, W / 2, H * .47, 1.05); return; }
     const k = ease(age / .35), cw = W * .78, ch = Math.min(H * .5, cw * 1.02), cx = W / 2, cy = H * .47 + (1 - k) * H * .04; ctx.save(); ctx.globalAlpha = Math.min(1, age / .2); ctx.translate(cx, cy); ctx.scale(.9 + .1 * k, .9 + .1 * k);
     ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = W * .03; ctx.shadowOffsetY = W * .012; ctx.fillStyle = '#efe9dc'; rr(ctx, -cw / 2, -ch / 2, cw, ch, W * .018); ctx.fill(); ctx.shadowColor = 'transparent';
     const im = img(cur.card), pad = cw * .08;
@@ -103,68 +104,105 @@ const Anim = (() => {
     else if (cur.cardText || cur.big) { const t = String(cur.cardText || cur.big); ctx.fillStyle = '#23272f'; ctx.direction = /[؀-ۿ]/.test(t) ? 'rtl' : 'ltr'; const fs = fitText(ctx, t, cw * .8, W * .1, 900, 'Cairo, sans-serif'); ctx.font = `900 ${fs}px Cairo, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, 0, 0); }
     ctx.restore();
   }
-  function drawActors(ctx, W, H, age) {
-    const list = (cur.actors || []).map(a => ({ a, def: P.anim.actors.find(x => x.id === a.id) })).filter(x => x.def); const gy = H * .72, n = Math.max(1, list.length), ah = H * (n > 2 ? .27 : .33);
-    const g = ctx.createLinearGradient(0, gy - 4, 0, H); g.addColorStop(0, 'rgba(0,0,0,.25)'); g.addColorStop(1, 'rgba(0,0,0,.55)'); ctx.fillStyle = g; ctx.fillRect(0, gy - 4, W, H - gy + 4);
+  const SHOT_H = { wide: .27, mid: .40, close: .54, low: .44 }, SHOT_ALT = { wide: 'mid', mid: 'close', close: 'mid', low: 'wide' };
+  const GROUND = new Set(['house', 'car', 'ship', 'door', 'tree', 'mountain', 'box', 'lamp', 'fire']);
+  const BIG = new Set(['house', 'ship', 'mountain', 'car']);
+  const shotAt = age => { const base = cur.shot || 'mid', cyc = 2.6, n = Math.floor(age / cyc); return { name: n % 2 ? (SHOT_ALT[base] || 'mid') : base, pop: n > 0 ? ease((age - n * cyc) / .28) : 1, n }; };
+
+  function drawActors(ctx, W, H, age, gy, shot) {
+    const list = (cur.actors || []).map(a => ({ a, def: P.anim.actors.find(x => x.id === a.id) })).filter(x => x.def), n = Math.max(1, list.length);
+    const ah = H * (SHOT_H[shot] || .4) * (n > 2 ? .82 : 1), fy = gy + (shot === 'close' ? H * .15 : shot === 'low' ? H * .05 : 0);
     list.forEach(({ a, def }, i) => {
-      const im = img(def.svg); if (!im) return; const ratio = (im.naturalWidth || 100) / (im.naturalHeight || 200), w = ah * ratio, ph = i * 1.7; let x = a.x * W, y = gy, rot = 0, tt = age + ph; const act = a.act || 'idle';
-      if (act === 'idle') y += Math.sin(tt * 2) * H * .004; else if (act === 'shake') { x += Math.sin(tt * 42) * W * .006; rot = Math.sin(tt * 30) * .03; } else if (act === 'bounce') y -= Math.abs(Math.sin(tt * 6)) * H * .03;
-      else if (act === 'jump') y -= Math.max(0, Math.sin(tt * 3)) * H * .07; else if (act === 'fall') rot = Math.min(age * 1.3, 1.45); else if (act === 'lean') rot = Math.sin(tt * 1.4) * .07; else if (act === 'run') { x += Math.sin(tt * 3) * W * .03; y -= Math.abs(Math.sin(tt * 9)) * H * .012; rot = .07; }
-      ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, gy + 3, w * .5, H * .007, 0, 0, 7); ctx.fill(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(im, -w / 2, -ah, w, ah); ctx.restore();
+      const ph = i * 1.7, tt = age + ph, act = a.act || 'idle', other = list.find((x, j) => j !== i), dir = other ? (a.x <= other.a.x ? 1 : -1) : (a.x < .5 ? 1 : -1), sp = act === 'run' ? .15 : act === 'walk' ? .05 : 0;
+      let x = a.x * W + dir * Math.min(age * sp * W, W * .26), y = fy;
+      if (!def.custom) { Figure.draw(ctx, x, y, ah * (i ? .96 : 1), { jacket: def.jacket, pants: def.pants, skin: def.skin, hat: def.hat, pose: act, t: age, ph, dir }); return; }
+      const im = img(def.svg); if (!im) return; const ratio = (im.naturalWidth || 100) / (im.naturalHeight || 200), w = ah * ratio; let rot = 0;
+      if (act === 'shake' || act === 'cold') { x += Math.sin(tt * 42) * W * .006; rot = Math.sin(tt * 30) * .03; } else if (act === 'bounce' || act === 'jump') y -= Math.abs(Math.sin(tt * 5)) * H * .04; else if (act === 'fall') rot = Math.min(age * 1.3, 1.45); else if (act === 'lean') rot = Math.sin(tt * 1.4) * .07; else if (act === 'run' || act === 'walk') y -= Math.abs(Math.sin(tt * 8)) * H * .012; else y += Math.sin(tt * 2) * H * .004;
+      ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y + 3, w * .5, H * .007, 0, 0, 7); ctx.fill(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(im, -w / 2, -ah, w, ah); ctx.restore();
     });
   }
   function drawFx(ctx, W, H, age) {
-    const fx = cur.fx; if (!fx || fx === 'none') return; ctx.save(); const n = fx === 'stars' ? 40 : 70;
+    const fx = cur.fx; if (!fx || fx === 'none') return; ctx.save(); const n = fx === 'stars' ? 40 : 80;
     for (let i = 0; i < n; i++) { const r = (i * 9301 + 49297) % 233280 / 233280, r2 = (i * 7919 + 1237) % 10007 / 10007;
-      if (fx === 'snow') { const y = ((age * (50 + r * 70) + r2 * H) % H), x = (r * W + Math.sin(age + i) * 22 + W) % W; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(x, y, 3 + r2 * 5, 0, 7); ctx.fill(); }
-      else if (fx === 'rain') { const y = ((age * (700 + r * 400) + r2 * H) % H), x = (r * W * 1.2) % W; ctx.strokeStyle = 'rgba(190,215,255,.55)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 10, y + 36); ctx.stroke(); }
+      if (fx === 'snow') { const y = ((age * (60 + r * 90) + r2 * H) % H), x = (r * W + Math.sin(age + i) * 26 + W) % W; ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(x, y, 3 + r2 * 6, 0, 7); ctx.fill(); }
+      else if (fx === 'rain') { const y = ((age * (900 + r * 400) + r2 * H) % H), x = (r * W * 1.2) % W; ctx.strokeStyle = 'rgba(190,215,255,.55)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 12, y + 44); ctx.stroke(); }
       else if (fx === 'embers') { const y = H - ((age * (60 + r * 90) + r2 * H) % H), x = (r * W + Math.sin(age * 2 + i) * 18 + W) % W; ctx.fillStyle = `rgba(255,${120 + r2 * 100 | 0},40,.8)`; ctx.beginPath(); ctx.arc(x, y, 2 + r2 * 3, 0, 7); ctx.fill(); }
       else { const x = r * W, y = r2 * H * .6, tw = .4 + .6 * Math.abs(Math.sin(age * 1.5 + i)); ctx.fillStyle = `rgba(255,255,255,${tw})`; ctx.beginPath(); ctx.arc(x, y, 2 + r * 2, 0, 7); ctx.fill(); } }
     ctx.restore();
   }
-  function drawProps(ctx, W, H, age) {
-    (cur.props || []).forEach((p, i) => { const im = img(iconSVG(p.k)); if (!im) return; const k = ease((age - i * .15) / .4); if (k <= 0) return; const S = W * .3 * (p.s || 1) * (.4 + .6 * k); let x = (p.x || .5) * W, y = (p.y || .32) * H, rot = 0, sc = 1;
-      if (p.k === 'fire') sc = 1 + Math.sin(age * 14) * .05; else if (p.k === 'skull' || p.k === 'warning') rot = Math.sin(age * 18) * .05; else if (p.k === 'clock') rot = Math.sin(age * 3) * .04; else y += Math.sin(age * 1.8 + i) * H * .006;
-      ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.4); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sc, sc); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = S * .08; ctx.drawImage(im, -S / 2, -S / 2, S, S); ctx.restore(); });
+  function drawProps(ctx, W, H, age, gy, floaters) {
+    (cur.props || []).forEach((p, i) => { const grounded = GROUND.has(p.k) || cur.body === 'none'; if (floaters === grounded && cur.body !== 'none') return; const im = img(iconSVG(p.k)); if (!im) return; const k = ease((age - i * .15) / .4); if (k <= 0) return;
+      let x = (p.x || .5) * W, rot = 0, sc = 1; const base = W * (BIG.has(p.k) ? .5 : .32) * (p.s || 1) * (.5 + .5 * k);
+      if (p.k === 'fire') sc = 1 + Math.sin(age * 14) * .05; else if (p.k === 'skull' || p.k === 'warning') rot = Math.sin(age * 18) * .05; else if (p.k === 'clock') rot = Math.sin(age * 3) * .04;
+      ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.4);
+      if (grounded && cur.body !== 'none') { const y = gy + H * .012; ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y, base * .42, base * .05, 0, 0, 7); ctx.fill(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.drawImage(im, -base / 2, -base * .96, base, base); }
+      else { const y = Math.min(p.y || .3, .26) * H + Math.sin(age * 1.8 + i) * H * .006, R = Math.min(base, W * .26) * .5; ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sc, sc); ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = R * .25; ctx.shadowOffsetY = R * .08; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill(); ctx.shadowColor = 'transparent'; ctx.lineWidth = R * .07; ctx.strokeStyle = BANNERS[hash(p.k) % BANNERS.length][0]; ctx.stroke(); ctx.drawImage(im, -R * .72, -R * .72, R * 1.44, R * 1.44); }
+      ctx.restore(); });
   }
-  function drawBg(ctx, W, H) { const c = ENV[cur.env] || ENV.dark, g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, c[0]); g.addColorStop(1, c[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+  function drawHook(ctx, W, H, age) {
+    const t = String(cur.big || '').trim(); if (!t) return; const k = ease(age / .28), sh = age < .5 ? Math.sin(age * 60) * W * .008 * (1 - age / .5) : 0, cy = H * .15, rot = -.03;
+    ctx.save(); ctx.direction = /[؀-ۿ]/.test(t) ? 'rtl' : 'ltr'; const txt = /[a-z]/i.test(t) ? t.toUpperCase() : t, fam = "Cairo, Tajawal, 'Arial Black', sans-serif"; const fs = fitText(ctx, txt, W * .82, W * .14, 900, fam); ctx.font = `900 ${fs}px ${fam}`;
+    const tw = ctx.measureText(txt).width, bw = tw + fs * 1.0, bh = fs * 1.6; ctx.translate(W / 2 + sh, cy); ctx.rotate(rot); ctx.scale(.5 + .5 * k, .5 + .5 * k); ctx.globalAlpha = Math.min(1, age / .1);
+    ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = fs * .35; ctx.shadowOffsetY = fs * .1; ctx.fillStyle = '#facc15'; rr(ctx, -bw / 2, -bh / 2, bw, bh, fs * .14); ctx.fill(); ctx.shadowColor = 'transparent';
+    ctx.lineWidth = fs * .07; ctx.strokeStyle = '#111'; ctx.stroke(); ctx.fillStyle = '#111'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, 0, fs * .05); ctx.restore();
+  }
+  function drawEnd(ctx, W, H, age) {
+    const k = ease((age - .8) / .4); if (k <= 0) return; const t = (P.anim.endText || 'تابع الجزء التالي'), fs = W * .05; ctx.save(); ctx.direction = 'rtl'; ctx.font = `900 ${fs}px Cairo, sans-serif`; const w = ctx.measureText(t).width + fs * 2.6, h = fs * 2, x = W / 2 - w / 2, y = H * .9 + (1 - k) * H * .05;
+    ctx.globalAlpha = k; ctx.fillStyle = '#e23b3b'; rr(ctx, x, y, w, h, h / 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, W / 2 + fs * .5, y + h / 2 + 2); ctx.beginPath(); const ax = x + fs * .6 + Math.sin(age * 6) * 3; ctx.moveTo(ax + fs * .5, y + h * .3); ctx.lineTo(ax, y + h / 2); ctx.lineTo(ax + fs * .5, y + h * .7); ctx.closePath(); ctx.fill(); ctx.restore();
+  }
 
   // يرسم المشهد كاملاً (خلفية + جسم) عند التغطية، ثم الشارة والعنوان دائماً
-  function draw(ctx, W, H) {
-    if (!P.anim || !P.anim.on || !cur) return; const age = (performance.now() - t0) / 1000;
-    if (covering()) { const z = 1 + .06 * Math.min(1, age / 6), dir = cur.cam === 'out' ? -1 : 1, kz = dir > 0 ? z : 1.06 - (z - 1);
-      drawBg(ctx, W, H); ctx.save(); ctx.translate(W / 2, H * .55); ctx.scale(kz, kz); ctx.translate(-W / 2, -H * .55); drawFx(ctx, W, H, age);
-      if (cur.body === 'card') drawCard(ctx, W, H, age); else if (cur.body === 'actors') { drawProps(ctx, W, H, age); drawActors(ctx, W, H, age); } else drawProps(ctx, W, H, age); ctx.restore(); }
-    drawBadge(ctx, W, H); drawBanner(ctx, W, H, age);
+  function draw(ctx, W, H, forcedAge) {
+    if (!P.anim || !P.anim.on || !cur) return; const age = forcedAge != null ? forcedAge : (performance.now() - t0) / 1000, Wp = Math.min(W, H * .5625), ox = (W - Wp) / 2;   // في العرض الأفقي يُركَّب المحتوى في إطار عمودي وسط الخلفية
+    if (covering()) {
+      const sh = shotAt(age), gy = H * World.GY, z = (1 + .05 * Math.min(1, age / 6)) * (cur.cam === 'out' ? 1.05 - .05 * Math.min(1, age / 6) : 1) * (1 + .1 * (1 - sh.pop));
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip(); ctx.translate(W / 2, H * .6); ctx.scale(z, z); ctx.translate(-W / 2, -H * .6);
+      World.bg(ctx, W, H, cur.env, age, (cur.cam === 'out' ? -1 : 1) * age * 14);
+      drawFx(ctx, W, H, age); ctx.translate(ox, 0);
+      if (cur.body === 'card') drawCard(ctx, Wp, H, age);
+      else { drawProps(ctx, Wp, H, age, gy, false); if (cur.body === 'actors') drawActors(ctx, Wp, H, age, gy, cur.info && sh.name === 'close' ? 'mid' : sh.name); if (!cur.info) drawProps(ctx, Wp, H, age, gy, true); if (cur.info && cur.body === 'actors') World.info(ctx, Wp, H, cur.info, age, ((cur.actors && cur.actors[0] && cur.actors[0].x) || .5) < .5 ? Wp * .68 : Wp * .32, H * .3, .5); }
+      ctx.restore(); World.vignette(ctx, W, H);
+      if (age < .14) { ctx.fillStyle = `rgba(255,255,255,${.55 * (1 - age / .14)})`; ctx.fillRect(0, 0, W, H); }   // وميض القطع
+    }
+    ctx.save(); ctx.translate(ox, 0); drawBadge(ctx, Wp, H); if (cur.hook) drawHook(ctx, Wp, H, age); else drawBanner(ctx, Wp, H, age); if (cur.end) drawEnd(ctx, Wp, H, age); ctx.restore();
   }
   function loop() { raf = 0; if (!cv) return; const a = A(), ctx = cv.getContext('2d'); if (cv.width !== a.w) { cv.width = a.w; cv.height = a.h; } ctx.clearRect(0, 0, a.w, a.h); try { draw(ctx, a.w, a.h); } catch (e) { /* لقطة فاشلة */ } raf = requestAnimationFrame(loop); }
   function start() { if (!raf && cv) raf = requestAnimationFrame(loop); }
   function mount() { cv = document.getElementById('lyAnim'); start(); }
 
-  /* ---------- الخطة ---------- */
+  /* ---------- الخطة المحلية: بنية الهوك ← التصعيد ← الذروة ← الخاتمة مع تنويع اللقطات ---------- */
   function localPlan(texts) {
     const bi = (P.script && P.script.bible) || {}, pn = (bi.protagonist && bi.protagonist.name) || '';
     const actors = [{ id: 'a1', name: pn || 'البطل', jacket: '#b54a3a', pants: '#2b3a4a', hat: '#222831', skin: '#f2d6b8' }, { id: 'a2', name: 'شخصية أخرى', jacket: '#3a6aa5', pants: '#3a3f2b', hat: 'none', skin: '#e8c5a0' }];
-    const ENVS = [[/ثلج|جليد|صقيع|تجمد|برد/, 'snow', 'snow'], [/ليل|ظلام|عتمة|نجوم/, 'dark', 'stars'], [/بحر|سفين|موج|قارب/, 'sea', 'none'], [/صحراء|رمل|حر/, 'desert', 'none'], [/مدينة|شارع|مبنى/, 'city', 'none'], [/غرفة|بيت|منزل|ملجأ|مخبأ|داخل/, 'interior', 'none'], [/عاصف|مطر|رعد/, 'dark', 'rain'], [/نار|حريق/, 'dark', 'embers']];
-    let lastEnv = 'dark', lastFx = 'none', side = 0, lastKey = '';
+    const ENVS = [[/ثلج|جليد|صقيع|تجمد|برد/, 'snow', 'snow'], [/ليل|ظلام|عتمة|نجوم/, 'dark', 'stars'], [/بحر|سفين|موج|قارب/, 'sea', 'none'], [/صحراء|رمل|حر/, 'desert', 'none'], [/مدينة|شارع|مبنى|سيارة/, 'city', 'none'], [/غرفة|بيت|منزل|ملجأ|مخبأ|داخل/, 'interior', 'none'], [/عاصف|مطر|رعد/, 'dark', 'rain'], [/نار|حريق/, 'dark', 'embers']];
+    const NUM = /[0-9٠-٩]+(?:[:.,][0-9٠-٩]+)*\s*(?:[^\s\d،.؟!]{1,12})?/;
+    let lastEnv = 'dark', lastFx = 'none', side = 0, lastKey = '', lastShot = '';
+    const n = texts.length, hookIdx = (() => { for (let i = 0; i < Math.min(3, n); i++) { const e = (segs()[i] && segs()[i].emotion) || ''; if (NUM.test(texts[i]) || /scream|shock|scared/.test(e)) return i; } return 0; })();
+    const short = (t, k) => String(t).replace(/[«»"“”.,؟!?،:؛]/g, ' ').trim().split(/\s+/).slice(0, k).join(' ');
     const scenes = texts.map((raw, i) => {
-      const t = norm(raw), emo = (segs()[i] && segs()[i].emotion) || 'neutral', num = (t.match(/[0-9٠-٩]+(?:[:.,][0-9٠-٩]+)*\s*(?:[^\s\d]{1,12})?/) || [])[0] || '';
+      const t = norm(raw), emo = (segs()[i] && segs()[i].emotion) || 'neutral', m = t.match(NUM), numTxt = m ? m[0].trim() : '';
       const env = ENVS.find(e => e[0].test(t)); if (env) { lastEnv = env[1]; lastFx = env[2]; }
-      const icons = KEYS.filter(k => k[1].test(t)).map(k => k[0]).filter(k => k !== lastKey).slice(0, 2); const act = (VERB.find(v => v[0].test(t)) || [])[1] || ACT_BY_EMO[emo] || 'idle';
-      const hasPerson = /هو |هي |قال|قالت|نظر|ركض|صرخ|حاول|وصل|رنا|طارق|أنا |نحن|ابتسم|فتح|سمع|رأى|شعر|يعلم|تعرف|كان /.test(t) || !!(pn && t.includes(norm(pn)));
+      const icons = KEYS.filter(k => k[1].test(t)).map(k => k[0]).filter(k => k !== lastKey).slice(0, 2);
+      const act = (VERB.find(v => v[0].test(t)) || [])[1] || ACT_BY_EMO[emo] || ((/“|"|«|قال|سأل/.test(raw)) ? 'talk' : 'idle');
+      const hasPerson = /هو |هي |قال|قالت|نظر|ركض|صرخ|حاول|وصل|رنا|طارق|أنا |نحن|ابتسم|فتح|سمع|رأى|شعر|يعلم|تعرف|كان |مشى|جلس|وقف|اختبأ/.test(t) || !!(pn && t.includes(norm(pn)));
       const two = /و?قال له|قالت له|معاً|كلاهما|هما|بينهما|يتحدث|حوار|“|"/.test(raw) && i % 2 === 0;
-      let body = 'actors'; if (num && !icons.length) body = 'card'; else if (!hasPerson && icons.length && i % 3 === 0) body = 'none'; else if (num && i % 2 === 0) body = 'card';
-      const x1 = [.5, .36, .64][side++ % 3], actorsList = body === 'actors' ? (two ? [{ id: 'a1', x: .32, act }, { id: 'a2', x: .7, act: 'idle' }] : [{ id: 'a1', x: x1, act }]) : [];
-      const propX = x1 < .5 ? .72 : x1 > .5 ? .28 : .5, props = icons.map((k, n) => ({ k, x: body === 'none' ? .5 : (n ? .5 : propX), y: body === 'none' ? .4 : (n ? .2 : .32), s: body === 'none' ? 1.5 : 1 })); lastKey = icons[0] || lastKey;
-      const big = num ? num.trim().slice(0, 24) : (/^(scream|shock)$/.test(emo) ? raw.split(/\s+/).slice(0, 2).join(' ') : ''), cardText = num ? num.trim() : '';
-      return { body, big, env: lastEnv, fx: lastFx, props, card: '', cardText, cam: i % 2 ? 'out' : 'in', actors: actorsList };
+      const neg = /تحت الصفر|سالب|ناقص/.test(t), info = numTxt ? { kind: Anim_guess(t), value: (neg && !/^-/.test(numTxt) ? '-' : '') + numTxt, label: numTxt, data: [], items: [] } : null;
+      let body = 'actors'; if (info && !hasPerson) body = 'card'; else if (info && i % 3 === 1) body = 'card'; else if (!hasPerson && icons.length && i % 3 === 0) body = 'none';
+      let shot = /scream|shock/.test(emo) ? 'close' : /sad/.test(emo) ? 'wide' : /angry|scared/.test(emo) ? 'low' : (['wide', 'mid', 'close', 'mid'][i % 4]); if (shot === lastShot && i % 2) shot = shot === 'mid' ? 'wide' : 'mid'; if (i === hookIdx) shot = 'close'; lastShot = shot;
+      const x1 = [.5, .34, .66][side++ % 3], actorsList = body === 'actors' ? (two ? [{ id: 'a1', x: .3, act }, { id: 'a2', x: .72, act: 'talk' }] : [{ id: 'a1', x: x1, act }]) : [];
+      const propX = x1 < .5 ? .74 : x1 > .5 ? .26 : .5, props = icons.map((k, q) => ({ k, x: body === 'none' ? .5 : (q ? .5 : propX), y: body === 'none' ? .4 : (q ? .22 : .34), s: body === 'none' ? 1.5 : 1 })); lastKey = icons[0] || lastKey;
+      const big = i === hookIdx ? short(info ? numTxt + ' ' + raw.replace(numTxt, '') : raw, 4) : (numTxt ? numTxt.slice(0, 24) : (/^(scream|shock)$/.test(emo) ? short(raw, 2) : ''));
+      return { body, big, hook: i === hookIdx, end: i === n - 1 && n > 2, shot, env: lastEnv, fx: lastFx, props, card: '', cardText: info ? '' : '', info, cam: i % 2 ? 'out' : 'in', actors: actorsList };
     });
     return { actors, scenes };
   }
+  function Anim_guess(t) { return World.guessKind(t); }
   function applyPlan(plan, only) {
     const an = ensure(); const keep = an.actors.filter(a => a.custom);
-    an.actors = keep.concat((plan.actors || []).filter(a => !keep.some(k => k.id === a.id)).map(a => ({ id: a.id, name: a.name || a.id, jacket: a.jacket, pants: a.pants, hat: a.hat, skin: a.skin, svg: actorSVG(a) })));
-    segs().forEach((s, i) => { if (only && !only.has(i)) return; const sc = (plan.scenes || [])[i]; if (!sc) return; s.sc = { body: sc.body || 'actors', big: sc.big || '', env: sc.env || 'dark', fx: sc.fx || 'none', props: sc.props || [], cam: sc.cam || (i % 2 ? 'out' : 'in'), card: s.sc && s.sc.card && !sc.card ? s.sc.card : '', cardDesc: sc.card || '', cardText: sc.cardText || '', actors: (sc.actors || []).filter(x => an.actors.some(a => a.id === x.id)) }; });
+    an.actors = keep.concat((plan.actors || []).filter(a => !keep.some(k => k.id === a.id)).map(a => ({ id: a.id, name: a.name, jacket: a.jacket, pants: a.pants, hat: a.hat, skin: a.skin, svg: actorSVG(a) })));
+    segs().forEach((s, i) => { if (only && !only.has(i)) return; const sc = (plan.scenes || [])[i]; if (!sc) return;
+      const inf = sc.info && sc.info.kind ? { kind: String(sc.info.kind), value: String(sc.info.value == null ? '' : sc.info.value), label: String(sc.info.label || ''), data: Array.isArray(sc.info.data) ? sc.info.data : [], items: Array.isArray(sc.info.items) ? sc.info.items : [] } : null;
+      s.sc = { body: sc.body || 'actors', big: sc.big || '', hook: !!sc.hook, end: !!sc.end, shot: sc.shot || 'mid', info: inf, env: sc.env || 'dark', fx: sc.fx || 'none', props: sc.props || [], cam: sc.cam || (i % 2 ? 'out' : 'in'), card: s.sc && s.sc.card && !sc.card ? s.sc.card : '', cardDesc: sc.card || '', cardText: sc.cardText || '', actors: (sc.actors || []).filter(x => an.actors.some(a => a.id === x.id)) }; });
   }
   // مشاهد ناقصة (مقاطع جديدة أو قصة مُدخلة للتو): خطة محلية فورية حتى لا يظهر الراوي أبداً في نوع الأنيميشن
   function ensureScenes() {
@@ -172,5 +210,5 @@ const Anim = (() => {
     const plan = localPlan(list.map(x => x.text)), an = ensure(); if (!an.actors.length) an.actors = plan.actors.map(a => ({ id: a.id, name: a.name, jacket: a.jacket, pants: a.pants, hat: a.hat, skin: a.skin, svg: actorSVG(a) }));
     applyPlan(plan, miss); return true;
   }
-  return { ensureScenes, iconSVG, ICONS, ICON_LABEL, ENV_LABEL, ACT_LABEL, ensure, actorSVG, cleanSVG, img, preload, set, covering, draw, mount, start, localPlan, applyPlan, get current() { return cur; } };
+  return { ensureScenes, SHOTS: { wide: 'عام (بعيد)', mid: 'متوسط', close: 'قريب', low: 'زاوية منخفضة' }, iconSVG, ICONS, ICON_LABEL, ENV_LABEL, ACT_LABEL, ensure, actorSVG, cleanSVG, img, preload, set, covering, draw, mount, start, localPlan, applyPlan, get current() { return cur; } };
 })();
