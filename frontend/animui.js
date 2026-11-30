@@ -65,14 +65,19 @@ bind('anCardFile', async el => { const f = el.files[0]; el.value = ''; const s =
 bind('anOn', el => { Anim.ensure().on = el.checked; touch(true); Anim.set(segs()[selSeg]); if (el.checked) Anim.preload(); }, 'change');
 bind('anBadge', el => { Anim.ensure().badge = el.value; touch(true); });
 
-$('anPlan').onclick = async () => {
-  const list = segs(); if (!list.length) { setStatus('حلّل النص أولاً من تبويب القصة'); return; } const btn = $('anPlan'); btn.disabled = true; const an = Anim.ensure(); an.on = true; $('anOn').checked = true; setStatus('جارٍ تحليل المشاهد والشخصيات…');
+let planning = false;
+async function planScenes(manual) {
+  const list = segs(); if (!list.length || planning) return; planning = true; const btn = $('anPlan'); btn.disabled = true; const an = Anim.ensure(); an.on = true; $('anOn').checked = true; if (manual) setStatus('جارٍ تحليل المشاهد والشخصيات…');
   let plan, ai = true;
   try {   // دفعات من 25 مقطعاً مع تمرير الشخصيات السابقة لتبقى متسقة
     const bi = (P.script && P.script.bible) || {}, ctxt = [bi.logline, bi.setting, bi.protagonist && bi.protagonist.name].filter(Boolean).join(' | ').slice(0, 800); let actors = [], scenes = [];
-    for (let k = 0; k < list.length; k += 25) { setStatus(`جارٍ تحليل المشاهد ${Math.min(k + 25, list.length)}/${list.length}…`); const part = list.slice(k, k + 25), r = await apiPost('/api/anim/plan', { texts: part.map(x => x.text), emotions: part.map(x => x.emotion || 'neutral'), actors: actors.map(a => ({ id: a.id, name: a.name, desc: a.desc })), context: ctxt });
+    for (let k = 0; k < list.length; k += 25) { if (manual) setStatus(`جارٍ تحليل المشاهد ${Math.min(k + 25, list.length)}/${list.length}…`); const part = list.slice(k, k + 25), r = await apiPost('/api/anim/plan', { texts: part.map(x => x.text), emotions: part.map(x => x.emotion || 'neutral'), actors: actors.map(a => ({ id: a.id, name: a.name, desc: a.desc })), context: ctxt });
       if (!actors.length) actors = r.actors || []; scenes = scenes.concat(r.scenes || []); }
-    plan = { actors, scenes }; } catch (e) { ai = false; plan = Anim.localPlan(list.map(x => x.text)); $('anInfo').textContent = 'تعذّر الكاتب الذكي (' + e.message + ')، فاستُخدمت خطة تلقائية بسيطة يمكنك تعديلها.'; }
-  Anim.applyPlan(plan); if (ai) $('anInfo').textContent = 'تم: ' + (plan.actors || []).length + ' شخصيات و' + list.length + ' مشهداً. عدّل أي مقطع من الأسفل، وارسم البطاقات بالذكاء الاصطناعي.'; touch(true);
-  renderAnimActors(); renderAnimScene(); Anim.set(list[selSeg] || list[0]); await Anim.preload(); btn.disabled = false; setStatus('جُهّزت المشاهد. اضغط تشغيل');
-};
+    plan = { actors, scenes }; }
+  catch (e) { ai = false; plan = Anim.localPlan(list.map(x => x.text)); $('anInfo').textContent = 'الكاتب الذكي غير متاح (' + e.message + ')، فاستُخدمت خطة تلقائية يمكنك تعديلها.'; }
+  if (ai || manual) Anim.applyPlan(plan); if (ai) $('anInfo').textContent = 'تم: ' + (plan.actors || []).length + ' شخصيات و' + list.length + ' مشهداً. عدّل أي مقطع من الأسفل، وارسم البطاقات بالذكاء الاصطناعي.'; touch(true);
+  renderAnimActors(); renderAnimScene(); Anim.set(list[selSeg] || list[0]); await Anim.preload(); btn.disabled = false; planning = false; if (manual) setStatus('جُهّزت المشاهد. اضغط تشغيل');
+}
+$('anPlan').onclick = () => planScenes(true);
+// بعد إدخال قصة في نوع الأنيميشن: خطة محلية فورية (تمت)، ثم تحسين صامت بالذكاء الاصطناعي إن كان متاحاً
+function autoPlanAI() { if (typeof aiReady !== 'undefined' && aiReady && P.type === 'animation') planScenes(false); else Anim.preload(); }

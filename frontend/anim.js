@@ -161,10 +161,16 @@ const Anim = (() => {
     });
     return { actors, scenes };
   }
-  function applyPlan(plan) {
+  function applyPlan(plan, only) {
     const an = ensure(); const keep = an.actors.filter(a => a.custom);
     an.actors = keep.concat((plan.actors || []).filter(a => !keep.some(k => k.id === a.id)).map(a => ({ id: a.id, name: a.name || a.id, jacket: a.jacket, pants: a.pants, hat: a.hat, skin: a.skin, svg: actorSVG(a) })));
-    segs().forEach((s, i) => { const sc = (plan.scenes || [])[i]; if (!sc) return; s.sc = { body: sc.body || 'actors', big: sc.big || '', env: sc.env || 'dark', fx: sc.fx || 'none', props: sc.props || [], cam: sc.cam || (i % 2 ? 'out' : 'in'), card: s.sc && s.sc.card && !sc.card ? s.sc.card : '', cardDesc: sc.card || '', cardText: sc.cardText || '', actors: (sc.actors || []).filter(x => an.actors.some(a => a.id === x.id)) }; });
+    segs().forEach((s, i) => { if (only && !only.has(i)) return; const sc = (plan.scenes || [])[i]; if (!sc) return; s.sc = { body: sc.body || 'actors', big: sc.big || '', env: sc.env || 'dark', fx: sc.fx || 'none', props: sc.props || [], cam: sc.cam || (i % 2 ? 'out' : 'in'), card: s.sc && s.sc.card && !sc.card ? s.sc.card : '', cardDesc: sc.card || '', cardText: sc.cardText || '', actors: (sc.actors || []).filter(x => an.actors.some(a => a.id === x.id)) }; });
   }
-  return { iconSVG, ICONS, ICON_LABEL, ENV_LABEL, ACT_LABEL, ensure, actorSVG, cleanSVG, img, preload, set, covering, draw, mount, start, localPlan, applyPlan, get current() { return cur; } };
+  // مشاهد ناقصة (مقاطع جديدة أو قصة مُدخلة للتو): خطة محلية فورية حتى لا يظهر الراوي أبداً في نوع الأنيميشن
+  function ensureScenes() {
+    if (!P.anim || !P.anim.on) return false; const list = segs(), miss = new Set(); list.forEach((s, i) => { if (!s.sc || !s.sc.body || s.sc.body === 'narrator') miss.add(i); }); if (!miss.size) return false;
+    const plan = localPlan(list.map(x => x.text)), an = ensure(); if (!an.actors.length) an.actors = plan.actors.map(a => ({ id: a.id, name: a.name, jacket: a.jacket, pants: a.pants, hat: a.hat, skin: a.skin, svg: actorSVG(a) }));
+    applyPlan(plan, miss); return true;
+  }
+  return { ensureScenes, iconSVG, ICONS, ICON_LABEL, ENV_LABEL, ACT_LABEL, ensure, actorSVG, cleanSVG, img, preload, set, covering, draw, mount, start, localPlan, applyPlan, get current() { return cur; } };
 })();

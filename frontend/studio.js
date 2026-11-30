@@ -51,7 +51,7 @@ $('segDown').onclick = () => { const l = segs(); if (selSeg >= 0 && selSeg < l.l
 $('segDel').onclick = () => { if (selSeg < 0) return; segs().splice(selSeg, 1); selSeg = Math.min(selSeg, segs().length - 1); touch(true); };
 $('tlAdd').onclick = () => { segs().splice(selSeg + 1, 0, norm({ text: 'مقطع جديد', emotion: 'neutral' })); selSeg = selSeg + 1; touch(true); $('segText').focus(); };
 function syncScriptText() { if (document.activeElement !== $('scriptText')) $('scriptText').value = Analysis.toText(segs()); }
-function setSegments(list, keepSel) { P.script.segments = list.map(norm).filter(s => s.text); if (!keepSel) selSeg = P.script.segments.length ? 0 : -1; renderTimeline(); syncScriptText(); $('fbBox').hidden = !P.script.segments.length; save(); }
+function setSegments(list, keepSel) { P.script.segments = list.map(norm).filter(s => s.text); if (!keepSel) selSeg = P.script.segments.length ? 0 : -1; if (typeof Anim !== 'undefined' && Anim.ensureScenes()) { Anim.set(P.script.segments[Math.max(0, selSeg)]); if (typeof autoPlanAI === 'function') autoPlanAI(); } renderTimeline(); syncScriptText(); $('fbBox').hidden = !P.script.segments.length; save(); }
 
 /* ---------- التشغيل ---------- */
 function setPlayBtn() { $('tPlay').innerHTML = player.playing ? '<svg class="ic"><use href="#i-pause"/></svg> إيقاف مؤقت' : '<svg class="ic"><use href="#i-play"/></svg> تشغيل'; }
@@ -64,7 +64,7 @@ function tick() {
 }
 async function playFrom(i, to) {
   const list = segs(); if (!list.length) { setStatus('لا يوجد نص للتشغيل بعد'); return; }
-  stopPlayback(); const id = ++player.run; player.playing = true; player.t0 = performance.now(); Voice.unlock(); setPlayBtn(); tick();
+  if (typeof Anim !== 'undefined') Anim.ensureScenes(); stopPlayback(); const id = ++player.run; player.playing = true; player.t0 = performance.now(); Voice.unlock(); setPlayBtn(); tick();
   const end = clamp(to == null ? list.length : to, 1, list.length);
   { const from = clamp(i, 0, list.length - 1), items = list.slice(from, end).map(x => ({ text: x.text, opts: voiceOpts(x) }));
     const showLoad = (n, t) => { if (id !== player.run) return; $('loadOv').hidden = false; $('loadTxt').textContent = `جارٍ تحميل الفيديو (صوت وصورة)… ${n}/${t}`; $('loadBar').style.width = (t ? n / t * 100 : 0) + '%'; setStatus(`جارٍ التحميل ${n}/${t}`); };
@@ -131,7 +131,17 @@ $('btnFull').onclick = () => { if (needTopic()) return; guard(async () => {
   try { await stagePolish(st); } catch (e) { st.polish = 'err'; st.polishMsg = 'تعذّرت المراجعة، النص الأول محفوظ: ' + e.message; progress(st); }
   openTab('story'); setStatus('القصة جاهزة، اضغط تشغيل'); }); };
 $('btnAnalyzeAI').onclick = () => guard(async () => { const t = $('scriptText').value.trim(); if (!t) return; setStatus('الذكاء الاصطناعي يحلل النص…'); try { const d = await api('/api/analyze', { text: t, tone: $('tone').value }); setSegments(d.segments); setStatus('تم التحليل'); } catch (e) { setStatus(e.message); } });
-$('btnAnalyzeLocal').onclick = () => { const t = $('scriptText').value.trim(); if (!t) return; setSegments(Analysis.parse(t, $('tone').value)); setStatus('تم التحليل محلياً'); };
+// نص ملصوق يبدو JSON (رد Gemini) لا يُحلَّل كنص عادي، بل يمر عبر المستورد الذي يستخرج حقول text فقط
+const looksJson = t => /^\s*[\[{`]/.test(t) || /"(?:text|segments|beats|bible|logline|stakes)"\s*:/.test(t);
+$('btnAnalyzeLocal').onclick = async () => {
+  const t = $('scriptText').value.trim(); if (!t) return;
+  if (looksJson(t)) {
+    try { const r = await (async () => { const x = await fetch('/api/story/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ raw: t }) }), d = await x.json().catch(() => ({})); if (!x.ok) throw new Error(d.detail || ('خطأ ' + x.status)); return d; })();
+      if (!r.plain) { setSegments(r.segments); $('scriptText').value = r.script; setStatus(`لصقتَ رد JSON، فاستخرجتُ القصة: ${r.segments.length} مقطع`); return; } $('scriptText').value = r.script; setSegments(Analysis.parse(r.script, $('tone').value)); setStatus('تم التحليل'); return; }
+    catch (e) { setStatus('تعذّر قراءة النص الملصوق: ' + e.message); return; }
+  }
+  setSegments(Analysis.parse(t, $('tone').value)); setStatus('تم التحليل محلياً');
+};
 function applyAiState() { for (const id of ['btnFull', 'btnPlot', 'btnWrite', 'btnPolish', 'btnAnalyzeAI']) $(id).disabled = !aiReady; }
 $('btnAnalyzeAI').hidden = true;
 function setStoryMode(m) { document.querySelectorAll('#storyMode .type').forEach(b => b.classList.toggle('on', b.dataset.sm === m)); $('smOwn').hidden = m !== 'own'; $('smAi').hidden = m !== 'ai'; }

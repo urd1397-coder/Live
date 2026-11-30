@@ -21,8 +21,9 @@ const Workspace = (() => {
   function adopt() { const t = infer(); gc(); if (t) { applyType(t); $('typeOv').hidden = true; if (waiting) { waiting(); waiting = null; } } }
 
   function chooseType() {
-    return new Promise(res => { waiting = res; const ov = $('typeOv'); ov.hidden = false;
-      ov.onclick = e => { const b = e.target.closest('button[data-type]'); if (!b) return; ov.hidden = true; waiting = null; applyType(b.dataset.type); save(); res(); };
+    return new Promise(res => { waiting = res; const ov = $('typeOv'); ov.hidden = false; let asp = Device.suggestAspect(); const chips = $('aspChips'), mark = () => chips.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.asp === asp)); mark();
+      $('aspHint').textContent = 'اكتُشف جهازك: ' + Device.label() + '. المقاس المقترح له ' + asp + ' ويمكنك تغييره.'; chips.onclick = e => { const b = e.target.closest('button[data-asp]'); if (b) { asp = b.dataset.asp; mark(); } };
+      ov.onclick = e => { const b = e.target.closest('button[data-type]'); if (!b) return; ov.hidden = true; waiting = null; if (asp !== P.aspect) { $('aspect').value = asp; $('aspect').dispatchEvent(new Event('change')); } const q = $('expQ'); if (q && [...q.options].some(o => +o.value === Device.suggestQuality())) q.value = Device.suggestQuality(); applyType(b.dataset.type); save(); res(); };
       $('typeOpen').onclick = () => $('fileOpen').click(); });
   }
   const used = () => { const keep = new Set(); (P.script.segments || []).forEach(s => { if (s.clip) keep.add(s.clip); if (s.clip0) keep.add(s.clip0); }); return keep; };

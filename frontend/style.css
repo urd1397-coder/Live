@@ -197,3 +197,23 @@ body.type-reaction [data-tab=live]{display:none}
 body.type-animation #anOnRow,body.type-animation #kindBtns{display:none}
 body.type-reaction #kindBtns,body.type-narrator button[data-kind=reaction],body.type-animation button[data-kind=reaction]{display:none}
 .tabs button{flex:1 1 0;min-width:0}
+
+.aspchips{display:flex;gap:6px;flex-wrap:wrap}.aspchips button{flex:1 1 auto;padding:8px 6px;border-radius:10px;background:#1c1b33;border:1px solid var(--line);color:#fff;font-size:12.5px}.aspchips button.on{border-color:var(--acc);background:#2a2850}
+.t-status{flex:1 1 100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px}
+@media (max-width:900px) and (orientation:portrait){
+  .stagecol{height:calc(var(--vh,1vh)*50)}
+  .stage-area{padding:4px}
+}
+@media (max-width:900px) and (orientation:landscape) and (max-height:520px){
+  .shell{display:grid;grid-template-columns:minmax(300px,44%) 1fr;grid-template-rows:minmax(0,1fr);height:calc(100dvh - var(--topbar-h))}
+  .stagecol{position:static;height:auto;grid-column:2;grid-row:1}.panel{grid-column:1;grid-row:1;overflow:auto}.timeline{display:none}
+}
+html[data-device=desktop] .shell{grid-template-columns:minmax(360px,430px) minmax(0,1fr)}
+html,body{overflow-x:hidden;max-width:100vw}
+@media (max-width:900px){
+  .topbar{flex-wrap:wrap;row-gap:4px}
+  .tb-actions{flex:1 1 100%;margin-inline-start:0;overflow-x:auto;scrollbar-width:none;justify-content:flex-start}.tb-actions::-webkit-scrollbar{display:none}
+  .tb-actions button,.tb-actions .sel-inline{flex:none}
+  .projname{flex:1 1 90px;min-width:70px;max-width:none}
+  .typechip{max-width:120px;overflow:hidden;text-overflow:ellipsis}
+}

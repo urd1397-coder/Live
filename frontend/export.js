@@ -108,7 +108,7 @@ const Exporter = (() => {
   async function run(shortSide) {
     if (running) return; if (!segs().length) { setStatus('لا يوجد نص لتصديره'); return; }
     const mt = pickMime(); if (!mt) { setStatus('متصفحك لا يدعم تسجيل الفيديو. استخدم Chrome.'); return; }
-    const parts = splitParts(+$('expParts').value || 1), withLabel = $('expPartBadge').checked && parts.length > 1;
+    Anim.ensureScenes(); const parts = splitParts(+$('expParts').value || 1), withLabel = $('expPartBadge').checked && parts.length > 1;
     if (!serverVoice() && !confirm('صوت المتصفح لا يمكن تسجيله داخل الفيديو، فسيخرج الفيديو بدون صوت.\\nلصوت داخل الفيديو سجّل صوتك لكل المقاطع (تبويب الصوت). متابعة بدون صوت؟')) return;
     if (parts.length > 1 && !confirm(`سيُنتَج ${parts.length} فيديوهات (Part 1 إلى ${parts.length}) وتُنزَّل واحداً بعد الآخر. أبقِ هذا التبويب ظاهراً حتى تنتهي كلها. متابعة؟`)) return;
     running = true; aborted = false; const btn = $('tExport'); btn.disabled = true; let done = 0;
