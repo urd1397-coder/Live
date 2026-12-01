@@ -2,7 +2,7 @@
 /* anim-rig.js — شخصية مفصّلة بلا ملامح تُرسم برمجياً بزوايا مفاصل (كتفان/مرفقان/ورك/ركبتان)، بتدرّج لوني يوحي بالحجم. */
 const Figure = (() => {
   const S = Math.sin, C = Math.cos, abs = Math.abs, max = Math.max;
-  const POSES = { idle: 'واقف', talk: 'يتكلم', walk: 'يمشي', run: 'يركض', shake: 'يرتجف/يغضب', cold: 'يحتضن نفسه (برد)', bounce: 'يقفز فرحاً', jump: 'يقفز', fall: 'يسقط', lean: 'حزين/منحنٍ', point: 'يشير', handsup: 'يرفع يديه', sit: 'جالس', crouch: 'منحنٍ/مختبئ', think: 'يفكر' };
+  const POSES = { idle: 'واقف', talk: 'يتكلم', walk: 'يمشي', run: 'يركض', shake: 'يرتجف/يغضب', cold: 'يحتضن نفسه (برد)', bounce: 'يقفز فرحاً', jump: 'يقفز', fall: 'يسقط', lean: 'حزين/منحنٍ', point: 'يشير', handsup: 'يرفع يديه', sit: 'جالس', crouch: 'منحنٍ/مختبئ', think: 'يفكر', dig: 'يحفر', drive: 'يقود/جالس بسيارة', carry: 'يحمل', wave: 'يلوّح', reach: 'يمد يده (باب)', lie: 'نائم/ممدد', swim: 'يسبح', row: 'يجدّف' };
   const shade = (hex, k) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return hex || '#888'; const n = parseInt(m[1], 16); let r = n >> 16, g = n >> 8 & 255, b = n & 255; const f = k < 0 ? 0 : 255, p = abs(k); r = Math.round(r + (f - r) * p); g = Math.round(g + (f - g) * p); b = Math.round(b + (f - b) * p); return `rgb(${r},${g},${b})`; };
   // الزوايا من الاتجاه للأسفل، الموجب = للأمام. المرفق/الركبة نسبية للعظمة السابقة.
   function pose(n, t) {
@@ -22,6 +22,14 @@ const Figure = (() => {
       case 'talk': p.ra = [.6 + S(t * 4) * .45, 1.0 + S(t * 3) * .3]; p.la = [.15, .4]; p.bob = S(t * 2) * .4; p.tilt = S(t * 3) * .04; break;
       case 'sit': p.ll = [1.5, -1.5]; p.rl = [1.45, -1.5]; p.bob = -23; p.sit = true; p.la = [.5, .8]; p.ra = [.4, .8]; p.lean = .05; break;
       case 'crouch': p.ll = [1.2, -2.2]; p.rl = [1.1, -2.2]; p.bob = -15; p.lean = .55; p.la = [.9, .6]; p.ra = [.8, .6]; p.tilt = .1; break;
+      case 'dig': { const w = t * 3.2, c = S(w); p.lean = .38 + c * .14; p.la = [.9 + c * .7, .9 - c * .5]; p.ra = [.7 + c * .7, .9 - c * .5]; p.ll = [.35, -.5]; p.rl = [-.25, -.35]; p.bob = -3 + c * 1.2; break; }
+      case 'drive': p.ll = [1.45, -1.45]; p.rl = [1.4, -1.45]; p.bob = -23; p.la = [.95, .35]; p.ra = [.9, .4]; p.noSeat = true; break;
+      case 'carry': p.la = [.95, .9]; p.ra = [.9, .9]; p.lean = -.08; p.bob = abs(S(t * 5.5)) * 1.0; break;
+      case 'wave': p.ra = [2.7 + S(t * 9) * .35, .3]; p.la = [.08, .2]; break;
+      case 'reach': p.ra = [1.6, .15]; p.la = [.1, .2]; p.lean = .12; break;
+      case 'lie': p.rot = -1.5; p.y = -2; p.la = [.2, .1]; p.ra = [-.2, .1]; p.bob = S(t * 1.3) * .4; break;
+      case 'swim': { const w = t * 5; p.rot = 1.3; p.la = [w, .15]; p.ra = [w + Math.PI, .15]; p.ll = [S(t * 11) * .3, 0]; p.rl = [-S(t * 11) * .3, 0]; break; }
+      case 'row': { const w = t * 2.4; p.ll = [1.45, -1.45]; p.rl = [1.4, -1.45]; p.bob = -23; p.noSeat = true; p.lean = S(w) * .25; p.la = [1.2 + S(w) * .5, .3]; p.ra = [1.2 + S(w) * .5, .3]; break; }
       default: p.bob = S(t * 2) * .5; p.la = [.07 + S(t * 2) * .02, .2]; p.ra = [-.07, .2];
     }
     return p;
@@ -42,7 +50,7 @@ const Figure = (() => {
     ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(0, 1.2 * u, (p.rot ? 30 : 15) * u, 3.4 * u, 0, 0, 7); ctx.fill();
     if (p.rot) ctx.rotate(p.rot); ctx.translate(p.dx * u, -p.y * u);
     const hipY = -(46 + p.bob) * u, hx = 0;
-    if (p.sit) { ctx.fillStyle = '#5b4a3b'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-14 * u, hipY + 1 * u, 32 * u, 23 * u, 3 * u); else ctx.rect(-14 * u, hipY + u, 32 * u, 23 * u); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.fillRect(-14 * u, hipY + u, 32 * u, 3 * u); }
+    if (p.sit && !p.noSeat) { ctx.fillStyle = '#5b4a3b'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-14 * u, hipY + 1 * u, 32 * u, 23 * u, 3 * u); else ctx.rect(-14 * u, hipY + u, 32 * u, 23 * u); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.fillRect(-14 * u, hipY + u, 32 * u, 3 * u); }
     const lw = 9.5 * u, aw = 7.2 * u, shoe = '#1a1b20';
     const legs = (l, dx, col) => { const e = limb(ctx, hx + dx * u, hipY, l[0], 23 * u, l[1], 23 * u, lw, col); ctx.fillStyle = shoe; ctx.save(); ctx.translate(e[0], e[1]); ctx.rotate(e[2] * .3); ctx.beginPath(); ctx.ellipse(4 * u, -1 * u, 8.5 * u, 4.2 * u, 0, 0, 7); ctx.fill(); ctx.restore(); };
     const shY = hipY - C(p.lean) * 32 * u, shX = hx + S(p.lean) * 32 * u, bk = shade(jk, -.2);
@@ -60,7 +68,8 @@ const Figure = (() => {
     ctx.fillStyle = shade(sk, -.12); ctx.fillRect(nx - 3.2 * u, ny - 5 * u, 6.4 * u, 7 * u);
     const hg = ctx.createRadialGradient(cx - 2.5 * u, cy - 3 * u, 1 * u, cx, cy, 9 * u); hg.addColorStop(0, shade(sk, .15)); hg.addColorStop(1, shade(sk, -.2)); ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(cx, cy, 8.6 * u, 0, 7); ctx.fill();
     if (hat) { ctx.save(); ctx.translate(cx, cy); ctx.rotate(hd); ctx.fillStyle = hat; ctx.beginPath(); ctx.moveTo(-9 * u, -.5 * u); ctx.quadraticCurveTo(-9.6 * u, -12.5 * u, 0, -12.5 * u); ctx.quadraticCurveTo(9.6 * u, -12.5 * u, 9 * u, -.5 * u); ctx.closePath(); ctx.fill(); ctx.fillStyle = shade(hat, -.28); ctx.fillRect(-9.4 * u, -2.4 * u, 18.8 * u, 3.2 * u); ctx.fillStyle = shade(hat, .25); ctx.beginPath(); ctx.arc(0, -13 * u, 2.2 * u, 0, 7); ctx.fill(); ctx.restore(); }
-    limb(ctx, shX + 3 * u, shY + 3 * u, p.ra[0], 17 * u, p.ra[1], 16 * u, aw, jk, true, sk);
+    const e = limb(ctx, shX + 3 * u, shY + 3 * u, p.ra[0], 17 * u, p.ra[1], 16 * u, aw, jk, true, sk);
+    if (o.hold) { ctx.save(); ctx.translate(e[0], e[1]); o.hold(ctx, e[2], u); ctx.restore(); }
     ctx.restore();
   }
   return { draw, pose, POSES, shade };

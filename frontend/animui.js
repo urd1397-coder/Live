@@ -36,7 +36,7 @@ function renderAnimScene() {
   if (!s) { box.innerHTML = '<p class="hint">لا يوجد مقطع محدد.</p>'; return; }
   const sc = s.sc || (s.sc = { body: 'narrator', big: '', env: 'dark', card: '', cardDesc: '', cardText: '', actors: [] }), opt = (o, v) => Object.entries(o).map(([k, l]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${l}</option>`).join('');
   const FX = { none: 'بلا', snow: 'ثلج', rain: 'مطر', embers: 'جمر', stars: 'نجوم' }, CAM = { in: 'تقريب بطيء', out: 'ابتعاد بطيء' };
-  const BODY = { narrator: 'الراوي (الشخصية الأساسية)', actors: 'مشهد بشخصيات', card: 'بطاقة ورقية', none: 'خلفية فقط' };
+  const BODY = { narrator: 'الراوي (الشخصية الأساسية)', world: 'مشهد حركي (عالم + أفعال)', actors: 'مشهد ثابت بشخصيات', card: 'بطاقة ورقية', none: 'خلفية فقط' };
   box.innerHTML = `<label>نوع المشهد <select data-k="body">${opt(BODY, sc.body)}</select></label><label>العنوان الكبير (كلمة أو رقم) <input type="text" data-k="big" maxlength="40" value="${esc2(sc.big || '')}"></label>` +
     `<label>اللقطة <select data-k="shot">${opt(Anim.SHOTS, sc.shot || 'mid')}</select></label><label class="chk"><input type="checkbox" data-bk="hook" ${sc.hook ? 'checked' : ''}> هذا مقطع الهوك (عنوان أصفر في البداية)</label><label class="chk"><input type="checkbox" data-bk="end" ${sc.end ? 'checked' : ''}> مقطع ختامي («تابع الجزء التالي»)</label>` +
     `<div class="card"><b>إنفوغرافيك (رقم/زمن/حرارة…)</b><label>النوع <select data-ik="kind"><option value="">بلا</option>${Object.entries(World.KINDS).map(([k, l]) => `<option value="${k}" ${sc.info && sc.info.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>القيمة <input type="text" data-ik="value" maxlength="30" value="${esc2(sc.info ? sc.info.value : '')}"></label><label>نص تحت الرسم <input type="text" data-ik="label" maxlength="30" value="${esc2(sc.info ? sc.info.label : '')}"></label><label>أرقام (للأعمدة/المنحنى، مفصولة بفاصلة) <input type="text" data-ik="data" value="${esc2(sc.info ? (sc.info.data || []).join(',') : '')}"></label><label>بنود القائمة (مفصولة بفاصلة) <input type="text" data-ik="items" value="${esc2(sc.info ? (sc.info.items || []).join('،') : '')}"></label></div>` +
@@ -48,8 +48,17 @@ function renderAnimScene() {
     if (!an.actors.length) c.innerHTML += '<p class="hint">أضف شخصيات من الأعلى أولاً.</p>';
     an.actors.forEach(a => { const cur = (sc.actors || []).find(x => x.id === a.id), r = document.createElement('div'); r.className = 'arow'; r.dataset.id = a.id; r.innerHTML = `<label class="chk"><input type="checkbox" data-in ${cur ? 'checked' : ''}> ${esc2(a.name || a.id)}</label><input type="range" data-x min="10" max="90" value="${Math.round((cur ? cur.x : .5) * 100)}" aria-label="المكان"><select data-act>${opt(Anim.ACT_LABEL, cur ? cur.act : 'idle')}</select>`; c.append(r); }); box.append(c);
   }
+  if (sc.body === 'world') {
+    const idx = segs().indexOf(s), st = Sim.before(Math.max(0, idx)); const ids = {}; Object.values(st.o).forEach(o => ids[o.id] = o.t); (sc.objs || []).forEach(o => ids[o.id] = o.t);
+    const oOpt = v => `<option value="">—</option>` + Object.entries(ids).map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc2(Objs.LABEL[t] || t)} (${k})</option>`).join('');
+    const wc = document.createElement('div'); wc.className = 'card'; wc.innerHTML = '<b>عناصر العالم</b>' + (sc.objs || []).map((o, i) => `<div class="arow" data-oi="${i}"><select data-of="t">${opt(Objs.LABEL, o.t)}</select><input type="number" data-of="ahead" value="${o.ahead != null ? o.ahead : 500}" step="100" title="المسافة أمام الشخصية"><button type="button" data-odel class="btnlink"><svg class="ic"><use href="#i-trash"/></svg></button></div>`).join('') + '<div class="steps"><button type="button" data-oadd>+ عنصر</button></div>' +
+      '<b>الأفعال بالترتيب</b>' + (sc.beats || []).map((b, i) => `<div class="arow" data-bi="${i}"><select data-bf="do">${opt(Sim.ACTIONS, b.do)}</select><select data-bf="obj">${oOpt(b.obj || '')}</select><input type="number" data-bf="by" placeholder="مسافة" value="${b.by != null ? b.by : ''}" step="100"><select data-bf="shot"><option value="">لقطة تلقائية</option><option value="insert" ${b.shot === 'insert' ? 'selected' : ''}>تقريب على الفعل</option><option value="wide" ${b.shot === 'wide' ? 'selected' : ''}>عام</option><option value="close" ${b.shot === 'close' ? 'selected' : ''}>قريب</option></select><button type="button" data-bdel class="btnlink"><svg class="ic"><use href="#i-trash"/></svg></button></div>`).join('') + '<div class="steps"><button type="button" data-badd class="primary">+ فعل</button></div>';
+    box.append(wc);
+  }
   const redo = () => { touch(true); Anim.set(s); };
   box.oninput = box.onchange = e => {
+    const bf = e.target.dataset.bf, row0 = e.target.closest('[data-bi]'); if (bf && row0) { const b = sc.beats[+row0.dataset.bi]; const v = e.target.value; if (bf === 'by') { if (v === '') delete b.by; else b.by = Number(v); } else if (v === '') delete b[bf]; else b[bf] = v; redo(); return; }
+    const of = e.target.dataset.of, orow = e.target.closest('[data-oi]'); if (of && orow) { const o = sc.objs[+orow.dataset.oi]; o[of] = of === 'ahead' ? Number(e.target.value) : e.target.value; redo(); return; }
     const bk = e.target.dataset.bk; if (bk) { sc[bk] = e.target.checked; if (bk === 'hook' && sc.hook) segs().forEach(x => { if (x.sc && x !== s) x.sc.hook = false; }); redo(); return; }
     const ik = e.target.dataset.ik; if (ik) { if (ik === 'kind' && !e.target.value) { sc.info = null; } else { const inf = sc.info || (sc.info = { kind: 'counter', value: '', label: '', data: [], items: [] }); const v = e.target.value; if (ik === 'data') inf.data = v.split(/[,،\s]+/).map(Number).filter(n => !isNaN(n)); else if (ik === 'items') inf.items = v.split(/[,،]+/).map(x => x.trim()).filter(Boolean); else inf[ik] = v; } redo(); return; }
     const k = e.target.dataset.k; if (k) { sc[k] = e.target.value; if (k === 'body') { renderAnimScene(); } redo(); return; }
@@ -58,6 +67,10 @@ function renderAnimScene() {
     const row = e.target.closest('.arow'); if (!row) return; const id = row.dataset.id; sc.actors = (sc.actors || []).filter(x => x.id !== id);
     if (row.querySelector('[data-in]').checked) sc.actors.push({ id, x: row.querySelector('[data-x]').value / 100, act: row.querySelector('[data-act]').value }); redo();
   };
+  box.querySelectorAll('[data-bdel]').forEach(b => { b.onclick = () => { sc.beats.splice(+b.closest('[data-bi]').dataset.bi, 1); renderAnimScene(); redo(); }; });
+  box.querySelectorAll('[data-odel]').forEach(b => { b.onclick = () => { sc.objs.splice(+b.closest('[data-oi]').dataset.oi, 1); renderAnimScene(); redo(); }; });
+  const ba = box.querySelector('[data-badd]'); if (ba) ba.onclick = () => { (sc.beats = sc.beats || []).push({ do: 'walk', who: (Anim.ensure().actors[0] || {}).id || 'a1', by: 500 }); renderAnimScene(); redo(); };
+  const oa = box.querySelector('[data-oadd]'); if (oa) oa.onclick = () => { const n = (sc.objs = sc.objs || []).length + Date.now() % 1000; sc.objs.push({ id: 'obj' + n, t: 'house', ahead: 500 }); renderAnimScene(); redo(); };
   box.querySelectorAll('[data-pdel]').forEach(b => { b.onclick = () => { sc.props.splice(+b.closest('[data-prop]').dataset.prop, 1); renderAnimScene(); redo(); }; });
   const ai = box.querySelector('[data-ai]'); if (ai) {
     ai.onclick = async () => { const d = (sc.cardDesc || sc.cardText || s.text).slice(0, 200); ai.disabled = true; setStatus('جارٍ رسم البطاقة…'); try { const r = await apiPost('/api/anim/svg', { kind: 'card', desc: d }); sc.card = r.svg; await Anim.preload(); redo(); setStatus('تم رسم البطاقة'); } catch (e) { setStatus('تعذّر الرسم: ' + e.message + ' (ارفع SVG أو اكتفِ بنص داخل البطاقة)'); } finally { ai.disabled = false; } };
@@ -74,10 +87,10 @@ async function planScenes(manual) {
   const list = segs(); if (!list.length || planning) return; planning = true; const btn = $('anPlan'); btn.disabled = true; const an = Anim.ensure(); an.on = true; $('anOn').checked = true; if (manual) setStatus('جارٍ تحليل المشاهد والشخصيات…');
   let plan, ai = true;
   try {   // دفعات من 25 مقطعاً مع تمرير الشخصيات السابقة لتبقى متسقة
-    const bi = (P.script && P.script.bible) || {}, ctxt = [bi.logline, bi.setting, bi.protagonist && bi.protagonist.name].filter(Boolean).join(' | ').slice(0, 800); let actors = [], scenes = [];
-    for (let k = 0; k < list.length; k += 25) { if (manual) setStatus(`جارٍ تحليل المشاهد ${Math.min(k + 25, list.length)}/${list.length}…`); const part = list.slice(k, k + 25), r = await apiPost('/api/anim/plan', { texts: part.map(x => x.text), emotions: part.map(x => x.emotion || 'neutral'), actors: actors.map(a => ({ id: a.id, name: a.name, desc: a.desc })), context: ctxt });
-      if (!actors.length) actors = r.actors || []; scenes = scenes.concat(r.scenes || []); }
-    plan = { actors, scenes }; }
+    const bi = (P.script && P.script.bible) || {}, ctxt = [bi.logline, bi.setting, bi.protagonist && bi.protagonist.name].filter(Boolean).join(' | ').slice(0, 800); let actors = [], scenes = [], wobjs = [], tod = null;
+    for (let k = 0; k < list.length; k += 25) { if (manual) setStatus(`جارٍ تحليل المشاهد ${Math.min(k + 25, list.length)}/${list.length}…`); const part = list.slice(k, k + 25), r = await apiPost('/api/anim/plan', { texts: part.map(x => x.text), emotions: part.map(x => x.emotion || 'neutral'), actors: actors.map(a => ({ id: a.id, name: a.name, desc: a.desc })), context: ctxt, objs: wobjs });
+      if (!actors.length) actors = r.actors || []; if (tod == null) tod = r.tod; (r.scenes || []).forEach(q => { if (q) wobjs = wobjs.concat((q.objs || []).map(o => ({ id: o.id, t: o.t }))); }); scenes = scenes.concat(r.scenes || []); }
+    plan = { actors, scenes, tod }; }
   catch (e) { ai = false; plan = Anim.localPlan(list.map(x => x.text)); $('anInfo').textContent = 'الكاتب الذكي غير متاح (' + e.message + ')، فاستُخدمت خطة تلقائية يمكنك تعديلها.'; }
   if (ai || manual) Anim.applyPlan(plan); if (ai) $('anInfo').textContent = 'تم: ' + (plan.actors || []).length + ' شخصيات و' + list.length + ' مشهداً. عدّل أي مقطع من الأسفل، وارسم البطاقات بالذكاء الاصطناعي.'; touch(true);
   renderAnimActors(); renderAnimScene(); Anim.set(list[selSeg] || list[0]); await Anim.preload(); btn.disabled = false; planning = false; if (manual) setStatus('جُهّزت المشاهد. اضغط تشغيل');

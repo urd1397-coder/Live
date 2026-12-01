@@ -568,6 +568,9 @@ def _num(v, d):
 ICON_KEYS = ('snow', 'cold', 'sun', 'fire', 'house', 'car', 'ship', 'plane', 'clock', 'battery', 'bolt', 'heart', 'skull', 'tree', 'mountain', 'key', 'door', 'box', 'phone', 'radio', 'storm', 'food', 'lamp', 'warning', 'map', 'money', 'shield', 'wave')
 
 
+SIM_DO = ('walk', 'run', 'enter', 'exit', 'drive', 'dig', 'open', 'close', 'knock', 'sit', 'sleep', 'carry', 'put', 'board', 'sail', 'swim', 'descend', 'ascend', 'time', 'look', 'talk', 'think', 'point', 'wave', 'shake', 'cold', 'fall', 'handsup', 'crouch', 'cheer', 'idle', 'wait')
+WORLD_OBJ = ('car', 'house', 'cellar', 'hole', 'boat', 'tent', 'tree', 'pine', 'lamp', 'campfire', 'crate', 'barrel', 'sack', 'bed', 'table', 'rock', 'bench', 'cell')
+ENV_OK = ('dark', 'snow', 'sea', 'interior', 'desert', 'city', 'prison', 'forest')
 ACTS = ('idle', 'talk', 'walk', 'run', 'shake', 'cold', 'bounce', 'jump', 'fall', 'lean', 'point', 'handsup', 'sit', 'crouch', 'think')
 INFO_KINDS = ('clock', 'battery', 'bar', 'line', 'thermo', 'counter', 'map', 'check')
 
@@ -578,6 +581,7 @@ class PlanRequest(BaseModel):
     actors: List[Dict[str, Any]] = Field(default_factory=list, max_length=6)
     context: str = Field(default='', max_length=900)
     style: str = Field(default='', max_length=200)
+    objs: List[Dict[str, Any]] = Field(default_factory=list, max_length=40)
 
 
 @app.post('/api/anim/plan')
@@ -598,10 +602,14 @@ def anim_plan(req: PlanRequest):
             'العنوان الكبير للكلمة المفتاحية في الجملة (رقم، زمن، مكان، مفاجأة). act يطابق الانفعال (shake للغضب والخوف، bounce للفرح، fall للسقوط). '
             'x بين 0.2 و0.8. '
             'بنية الفيديو: المشهد 0 هو الهوك (hook=true): أقوى جملة/رقم/سؤال صادم في القصة يُعرض في أول ثانيتين مع shot=close وbig عنوان صادم ≤4 كلمات؛ ثم تصعيد التوتر (أرقام تتناقص، مهل تقترب) ثم ذروة ثم خاتمة مفتوحة، والمشهد الأخير end=true. '
+            'مشاهد الحركة (الأهم): لكل مقطع فيه فعل جسدي اجعل body="world" وأعطِ beats = أفعال متتابعة تحاكي الجملة حرفياً (2 إلى 6)، من المفردات: '+'|'.join(SIM_DO)+'. '
+            'العناصر objs تُنشأ عند أول ظهور فقط بمعرّف فريد وأنواعها: '+'|'.join(WORLD_OBJ)+' مع ahead = المسافة أمام الشخصية بالوحدات (500 إلى 1500)، وتُعاد الإشارة لها بمعرّفها في المقاطع التالية ولا تُنشأ ثانية. '
+            'شكل beat: {"do":"enter","who":"a1","obj":"car1"} أو {"do":"drive","who":"a1","obj":"car1","obj2":"house1"} (obj2 وجهة) أو {"do":"walk","by":600} (مسافة نسبية، سالب لليسار) أو {"do":"time","to":0.75} (0 فجر، 0.25 ظهر، 0.5 غروب، 0.75 ليل) وأضف "shot":"insert" لتقريب الكاميرا على فعل مهم (حفر، فتح باب). '
+            'منطق متصل: من في السيارة يجب أن ينزل (exit) قبل أن يمشي أو يحفر؛ الدخول للبيت enter؛ النزول للقبو descend ثم ascend؛ القارب board ثم sail؛ تغيّر الزمن بـ time. env مكان المشهد واحد من: '+'|'.join(ENV_OK)+'. '
             'استعمل info كلما ذُكر رقم أو زمن أو مسافة أو حرارة أو نسبة (clock للمهلة، battery للنسبة، thermo للحرارة، map للمسافة، bar/line للمقارنة، counter لرقم صادم، check لقائمة) مع قيمة دقيقة من النص. '
             'نوّع اللقطات shot (عام للوحدة، قريب للانفعال، منخفضة للتهديد) ولا تكرر نفس اللقطة مرتين متتاليتين. act يطابق الفعل: walk يمشي، sit يجلس، point يشير، cold يرتجف من البرد، crouch يختبئ، handsup يرفع يديه، think يفكر، talk يتحدث. ' + (('الأسلوب: ' + req.style) if req.style else '') +
             (('\nسياق القصة: ' + req.context) if req.context else '') + (('\nانفعالات المقاطع بالترتيب: ' + json.dumps(req.emotions, ensure_ascii=False)) if req.emotions else '') +
-            (('\nالشخصيات المعتمدة (استعملها كما هي بنفس المعرّفات ولا تُرجع actors جديدة): ' + known) if known else ''))
+            (('\nعناصر موجودة من مقاطع سابقة (أعد استعمال معرّفاتها): ' + json.dumps(req.objs, ensure_ascii=False)[:800]) if req.objs else '') + (('\nالشخصيات المعتمدة (استعملها كما هي بنفس المعرّفات ولا تُرجع actors جديدة): ' + known) if known else ''))
     data = llm_json(sysm, user, 6000, 0.6)
     if not isinstance(data, dict):
         raise HTTPException(502, 'رجع النموذج خطة غير مفهومة. جرّب مرة ثانية.')
@@ -626,7 +634,30 @@ def anim_plan(req: PlanRequest):
             continue
         if not 0 <= i < len(texts):
             continue
-        body = sc.get('body') if sc.get('body') in ('actors', 'card', 'none') else 'actors'
+        body = sc.get('body') if sc.get('body') in ('actors', 'card', 'none', 'world') else 'actors'
+        wobjs, wbeats = [], []
+        for d in (sc.get('objs') or [])[:8]:
+            if isinstance(d, dict) and d.get('t') in WORLD_OBJ and d.get('id'):
+                wobjs.append({'id': re.sub(r'[^A-Za-z0-9_]', '', str(d['id']))[:12] or 'o%d' % len(wobjs), 't': d['t'], 'ahead': max(-2500, min(3000, _num(d.get('ahead'), 600)))})
+        for b in (sc.get('beats') or [])[:10]:
+            if isinstance(b, dict) and b.get('do') in SIM_DO:
+                nb = {'do': b['do']}
+                if b.get('who') and str(b['who']) in ids:
+                    nb['who'] = str(b['who'])
+                for k in ('obj', 'obj2'):
+                    if b.get(k):
+                        nb[k] = re.sub(r'[^A-Za-z0-9_]', '', str(b[k]))[:12]
+                if b.get('by') is not None:
+                    nb['by'] = max(-3000, min(3000, _num(b.get('by'), 0)))
+                if b.get('to') is not None and b['do'] == 'time':
+                    nb['to'] = max(0, min(1, _num(b.get('to'), .3)))
+                if b.get('dur') is not None:
+                    nb['dur'] = max(.4, min(8, _num(b.get('dur'), 1.5)))
+                if b.get('shot') in ('insert', 'wide', 'mid', 'close', 'low'):
+                    nb['shot'] = b['shot']
+                wbeats.append(nb)
+        if body == 'world' and not wbeats:
+            body = 'actors'
         acts = []
         for x in (sc.get('actors') or [])[:5]:
             if isinstance(x, dict) and str(x.get('id')) in ids:
@@ -640,11 +671,11 @@ def anim_plan(req: PlanRequest):
             inf = {'kind': inf['kind'], 'value': str(inf.get('value') or '')[:30], 'label': str(inf.get('label') or '')[:30],
                    'data': [_num(v, 0) for v in (inf.get('data') or [])[:6]] if isinstance(inf.get('data'), list) else [],
                    'items': [str(v)[:30] for v in (inf.get('items') or [])[:5]] if isinstance(inf.get('items'), list) else []}
-        scenes[i] = {'hook': bool(sc.get('hook')), 'end': bool(sc.get('end')), 'shot': sc.get('shot') if sc.get('shot') in ('wide', 'mid', 'close', 'low') else 'mid', 'info': inf, 'body': body, 'big': str(sc.get('big') or '')[:40], 'env': sc.get('env') if sc.get('env') in ('dark', 'snow', 'sea', 'interior', 'desert', 'city') else 'dark',
+        scenes[i] = {'objs': wobjs, 'beats': wbeats, 'hook': bool(sc.get('hook')), 'end': bool(sc.get('end')), 'shot': sc.get('shot') if sc.get('shot') in ('wide', 'mid', 'close', 'low') else 'mid', 'info': inf, 'body': body, 'big': str(sc.get('big') or '')[:40], 'env': sc.get('env') if sc.get('env') in ENV_OK else 'dark',
                      'fx': sc.get('fx') if sc.get('fx') in ('none', 'snow', 'rain', 'embers', 'stars') else 'none',
                      'props': [{'k': p['k'], 'x': max(.08, min(.92, _num(p.get('x'), .5))), 'y': max(.15, min(.6, _num(p.get('y'), .32)))} for p in (sc.get('props') or [])[:3] if isinstance(p, dict) and p.get('k') in ICON_KEYS],
                      'card': str(sc.get('card') or '')[:200], 'cardText': str(sc.get('cardText') or '')[:40], 'actors': acts}
-    return {'ok': True, 'actors': actors, 'scenes': [scenes.get(i) for i in range(len(texts))]}
+    return {'ok': True, 'actors': actors, 'tod': max(0, min(1, _num(data.get('tod'), .3))), 'scenes': [scenes.get(i) for i in range(len(texts))]}
 
 
 @app.get('/')

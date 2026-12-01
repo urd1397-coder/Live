@@ -4,7 +4,7 @@
 const Anim = (() => {
   const ENV = { dark: ['#0a141d', '#16293b'], snow: ['#7e97aa', '#dde7ee'], sea: ['#08202f', '#14587a'], interior: ['#262a31', '#4b5059'], desert: ['#c98f4a', '#f1d296'], city: ['#0e1019', '#2c3148'] };
   const ICON_LABEL = { snow: 'ثلج', cold: 'برد', sun: 'شمس', fire: 'نار', house: 'بيت', car: 'سيارة', ship: 'سفينة', plane: 'طائرة', clock: 'ساعة', battery: 'بطارية', bolt: 'برق/كهرباء', heart: 'قلب', skull: 'خطر', tree: 'شجرة', mountain: 'جبل', key: 'مفتاح', door: 'باب', box: 'صندوق', phone: 'هاتف', radio: 'راديو', storm: 'عاصفة', food: 'طعام', lamp: 'مصباح', warning: 'تحذير', map: 'خريطة', money: 'مال', shield: 'درع', wave: 'موج' };
-  const ENV_LABEL = { dark: 'ليل', snow: 'ثلج', sea: 'بحر', interior: 'داخلي', desert: 'صحراء', city: 'مدينة' };
+  const ENV_LABEL = { dark: 'ليل', snow: 'ثلج', sea: 'بحر', interior: 'داخلي', desert: 'صحراء', city: 'مدينة', prison: 'سجن', forest: 'غابة' };
   const ACT_LABEL = Figure.POSES;
   const ACT_BY_EMO = { angry: 'shake', scared: 'cold', scream: 'handsup', laugh: 'bounce', excited: 'bounce', shock: 'jump', sad: 'lean', think: 'think' };
   const BANNERS = [['#2f6fe4', '#fff'], ['#f2f2f2', '#111'], ['#e23b3b', '#fff'], ['#facc15', '#111'], ['#1c1f26', '#fff']];
@@ -76,7 +76,12 @@ const Anim = (() => {
   const preload = () => { const L = []; ensure().actors.forEach(a => { img(a.svg); L.push(imgs.get(a.svg).p); }); Object.keys(ICONS).forEach(k => { const v = iconSVG(k); img(v); L.push(imgs.get(v).p); }); segs().forEach(s => { if (s.sc && s.sc.card) { img(s.sc.card); L.push(imgs.get(s.sc.card).p); } }); return Promise.all(L); };
 
   const covering = () => !!(P.anim && P.anim.on && cur && cur.body !== 'narrator' && cur.body);
-  function set(seg) { cur = seg && seg.sc && P.anim && P.anim.on ? seg.sc : null; t0 = performance.now(); const st = document.getElementById('stage'); if (st) st.classList.toggle('anim-cover', covering()); }
+  let curPlan = null;
+  function set(seg) {
+    cur = seg && seg.sc && P.anim && P.anim.on ? seg.sc : null; t0 = performance.now(); curPlan = null;
+    if (cur && cur.body === 'world') { try { const L = segs(), i = L.indexOf(seg); curPlan = Sim.plan(cur, Sim.before(Math.max(0, i)), Sim.estDur(seg.text)); } catch (e) { curPlan = null; } }
+    const st = document.getElementById('stage'); if (st) st.classList.toggle('anim-cover', covering());
+  }
 
   function fitText(ctx, text, maxW, size, weight, family) { let s = size; do { ctx.font = `${weight} ${s}px ${family}`; if (ctx.measureText(text).width <= maxW) break; s -= 2; } while (s > 20); return s; }
   const rr = (ctx, x, y, w, h, r) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); };
@@ -157,12 +162,15 @@ const Anim = (() => {
     if (covering()) {
       const sh = shotAt(age), gy = H * World.GY, z = (1 + .05 * Math.min(1, age / 6)) * (cur.cam === 'out' ? 1.05 - .05 * Math.min(1, age / 6) : 1) * (1 + .1 * (1 - sh.pop));
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip(); ctx.translate(W / 2, H * .6); ctx.scale(z, z); ctx.translate(-W / 2, -H * .6);
+      if (cur.body === 'world') { if (curPlan) { Stage.draw(ctx, W, H, Wp, ox, age, cur, Sim.at(curPlan, age), sh.name); drawFx(ctx, W, H, age); } ctx.restore(); ctx.save(); ctx.translate(ox, 0); if (cur.info) World.info(ctx, Wp, H, cur.info, age, Wp / 2, H * .3, .5); ctx.restore(); World.vignette(ctx, W, H); World.addGrain(ctx, W, H, age); if (age < .14) { ctx.fillStyle = `rgba(255,255,255,${.55 * (1 - age / .14)})`; ctx.fillRect(0, 0, W, H); } }
+      else {
       World.bg(ctx, W, H, cur.env, age, (cur.cam === 'out' ? -1 : 1) * age * 14);
       drawFx(ctx, W, H, age); ctx.translate(ox, 0);
       if (cur.body === 'card') drawCard(ctx, Wp, H, age);
       else { drawProps(ctx, Wp, H, age, gy, false); if (cur.body === 'actors') drawActors(ctx, Wp, H, age, gy, cur.info && sh.name === 'close' ? 'mid' : sh.name); if (!cur.info) drawProps(ctx, Wp, H, age, gy, true); if (cur.info && cur.body === 'actors') World.info(ctx, Wp, H, cur.info, age, ((cur.actors && cur.actors[0] && cur.actors[0].x) || .5) < .5 ? Wp * .68 : Wp * .32, H * .3, .5); }
       ctx.restore(); World.vignette(ctx, W, H);
       if (age < .14) { ctx.fillStyle = `rgba(255,255,255,${.55 * (1 - age / .14)})`; ctx.fillRect(0, 0, W, H); }   // وميض القطع
+      }
     }
     ctx.save(); ctx.translate(ox, 0); drawBadge(ctx, Wp, H); if (cur.hook) drawHook(ctx, Wp, H, age); else drawBanner(ctx, Wp, H, age); if (cur.end) drawEnd(ctx, Wp, H, age); ctx.restore();
   }
@@ -179,6 +187,7 @@ const Anim = (() => {
     let lastEnv = 'dark', lastFx = 'none', side = 0, lastKey = '', lastShot = '';
     const n = texts.length, hookIdx = (() => { for (let i = 0; i < Math.min(3, n); i++) { const e = (segs()[i] && segs()[i].emotion) || ''; if (NUM.test(texts[i]) || /scream|shock|scared/.test(e)) return i; } return 0; })();
     const short = (t, k) => String(t).replace(/[«»"“”.,؟!?،:؛]/g, ' ').trim().split(/\s+/).slice(0, k).join(' ');
+    const pctx = Plan.newCtx(); let planTod = .3;
     const scenes = texts.map((raw, i) => {
       const t = norm(raw), emo = (segs()[i] && segs()[i].emotion) || 'neutral', m = t.match(NUM), numTxt = m ? m[0].trim() : '';
       const env = ENVS.find(e => e[0].test(t)); if (env) { lastEnv = env[1]; lastFx = env[2]; }
@@ -189,20 +198,21 @@ const Anim = (() => {
       const neg = /تحت الصفر|سالب|ناقص/.test(t), info = numTxt ? { kind: Anim_guess(t), value: (neg && !/^-/.test(numTxt) ? '-' : '') + numTxt, label: numTxt, data: [], items: [] } : null;
       let body = 'actors'; if (info && !hasPerson) body = 'card'; else if (info && i % 3 === 1) body = 'card'; else if (!hasPerson && icons.length && i % 3 === 0) body = 'none';
       let shot = /scream|shock/.test(emo) ? 'close' : /sad/.test(emo) ? 'wide' : /angry|scared/.test(emo) ? 'low' : (['wide', 'mid', 'close', 'mid'][i % 4]); if (shot === lastShot && i % 2) shot = shot === 'mid' ? 'wide' : 'mid'; if (i === hookIdx) shot = 'close'; lastShot = shot;
+      const wl = Plan.local(raw, emo, pctx); if (i === 0 && wl.beats[0] && wl.beats[0].do === 'time') planTod = wl.beats.shift().to; const real = wl.objs.length || wl.beats.some(b => !['idle', 'talk', 'look', 'think', 'wait'].includes(b.do)); body = info && !real && !hasPerson ? 'card' : 'world';
       const x1 = [.5, .34, .66][side++ % 3], actorsList = body === 'actors' ? (two ? [{ id: 'a1', x: .3, act }, { id: 'a2', x: .72, act: 'talk' }] : [{ id: 'a1', x: x1, act }]) : [];
       const propX = x1 < .5 ? .74 : x1 > .5 ? .26 : .5, props = icons.map((k, q) => ({ k, x: body === 'none' ? .5 : (q ? .5 : propX), y: body === 'none' ? .4 : (q ? .22 : .34), s: body === 'none' ? 1.5 : 1 })); lastKey = icons[0] || lastKey;
       const big = i === hookIdx ? short(info ? numTxt + ' ' + raw.replace(numTxt, '') : raw, 4) : (numTxt ? numTxt.slice(0, 24) : (/^(scream|shock)$/.test(emo) ? short(raw, 2) : ''));
-      return { body, big, hook: i === hookIdx, end: i === n - 1 && n > 2, shot, env: lastEnv, fx: lastFx, props, card: '', cardText: info ? '' : '', info, cam: i % 2 ? 'out' : 'in', actors: actorsList };
+      return { body, objs: wl.objs, beats: wl.beats, big, hook: i === hookIdx, end: i === n - 1 && n > 2, shot, env: body === 'world' ? wl.env : lastEnv, fx: lastFx, props, card: '', cardText: info ? '' : '', info, cam: i % 2 ? 'out' : 'in', actors: actorsList };
     });
-    return { actors, scenes };
+    return { actors, scenes, tod: planTod };
   }
   function Anim_guess(t) { return World.guessKind(t); }
   function applyPlan(plan, only) {
-    const an = ensure(); const keep = an.actors.filter(a => a.custom);
+    const an = ensure(); const keep = an.actors.filter(a => a.custom); if (typeof plan.tod === 'number' && (!only || only.has(0))) an.tod = plan.tod;
     an.actors = keep.concat((plan.actors || []).filter(a => !keep.some(k => k.id === a.id)).map(a => ({ id: a.id, name: a.name, jacket: a.jacket, pants: a.pants, hat: a.hat, skin: a.skin, svg: actorSVG(a) })));
     segs().forEach((s, i) => { if (only && !only.has(i)) return; const sc = (plan.scenes || [])[i]; if (!sc) return;
       const inf = sc.info && sc.info.kind ? { kind: String(sc.info.kind), value: String(sc.info.value == null ? '' : sc.info.value), label: String(sc.info.label || ''), data: Array.isArray(sc.info.data) ? sc.info.data : [], items: Array.isArray(sc.info.items) ? sc.info.items : [] } : null;
-      s.sc = { body: sc.body || 'actors', big: sc.big || '', hook: !!sc.hook, end: !!sc.end, shot: sc.shot || 'mid', info: inf, env: sc.env || 'dark', fx: sc.fx || 'none', props: sc.props || [], cam: sc.cam || (i % 2 ? 'out' : 'in'), card: s.sc && s.sc.card && !sc.card ? s.sc.card : '', cardDesc: sc.card || '', cardText: sc.cardText || '', actors: (sc.actors || []).filter(x => an.actors.some(a => a.id === x.id)) }; });
+      s.sc = { objs: Array.isArray(sc.objs) ? sc.objs : [], beats: Array.isArray(sc.beats) ? sc.beats : [], body: sc.body || 'actors', big: sc.big || '', hook: !!sc.hook, end: !!sc.end, shot: sc.shot || 'mid', info: inf, env: sc.env || 'dark', fx: sc.fx || 'none', props: sc.props || [], cam: sc.cam || (i % 2 ? 'out' : 'in'), card: s.sc && s.sc.card && !sc.card ? s.sc.card : '', cardDesc: sc.card || '', cardText: sc.cardText || '', actors: (sc.actors || []).filter(x => an.actors.some(a => a.id === x.id)) }; });
   }
   // مشاهد ناقصة (مقاطع جديدة أو قصة مُدخلة للتو): خطة محلية فورية حتى لا يظهر الراوي أبداً في نوع الأنيميشن
   function ensureScenes() {
