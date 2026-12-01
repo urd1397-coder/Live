@@ -678,6 +678,75 @@ def anim_plan(req: PlanRequest):
     return {'ok': True, 'actors': actors, 'tod': max(0, min(1, _num(data.get('tod'), .3))), 'scenes': [scenes.get(i) for i in range(len(texts))]}
 
 
+class ImageRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=600)
+    style: str = Field(default='', max_length=300)
+    context: str = Field(default='', max_length=600)
+    prompt: str = Field(default='', max_length=900)
+    seed: int = 0
+
+
+DEFAULT_IMG_STYLE = ('2D animated cartoon illustration, painterly textured background, dramatic cinematic lighting, '
+                     'faceless black round-head stickman character with thin round glasses, vertical 9:16 composition, no text, no watermark')
+
+
+def _http_bytes(url: str, timeout: int = 90):
+    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 live-studio'})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read(), (r.headers.get('Content-Type') or '')
+
+
+def _img_gemini(prompt: str):
+    import base64
+    models = [m.strip() for m in os.getenv('GEMINI_IMAGE_MODELS', 'gemini-2.5-flash-image,gemini-2.0-flash-preview-image-generation').split(',') if m.strip()]
+    err = ''
+    for model in models:
+        try:
+            body = {'contents': [{'parts': [{'text': prompt}]}], 'generationConfig': {'responseModalities': ['IMAGE', 'TEXT']}}
+            data = _post_json(f'{GEMINI_BASE}/models/{model}:generateContent', {'x-goog-api-key': gemini_key()}, body, 110)
+            for c in (data.get('candidates') or []):
+                for p in ((c.get('content') or {}).get('parts') or []):
+                    d = p.get('inlineData') or p.get('inline_data')
+                    if d and d.get('data'):
+                        return 'data:%s;base64,%s' % (d.get('mimeType') or d.get('mime_type') or 'image/png', d['data']), 'gemini:' + model
+            err = 'no image in response'
+        except Exception as e:  # noqa: BLE001
+            err = str(e)[:160]
+    raise RuntimeError('gemini: ' + err)
+
+
+def _img_pollinations(prompt: str, seed: int):
+    import base64
+    from urllib.parse import quote
+    url = 'https://image.pollinations.ai/prompt/%s?width=720&height=1280&nologo=true&model=flux&seed=%d' % (quote(prompt[:900]), seed)
+    raw, ct = _http_bytes(url, 100)
+    if not ct.startswith('image/') or len(raw) < 2000:
+        raise RuntimeError('pollinations: not an image')
+    return 'data:%s;base64,%s' % (ct.split(';')[0], base64.b64encode(raw).decode()), 'pollinations'
+
+
+@app.post('/api/anim/image')
+def anim_image(req: ImageRequest):
+    style = req.style.strip() or DEFAULT_IMG_STYLE
+    prompt = req.prompt.strip()
+    if not prompt:
+        try:
+            prompt = call_llm('You write one concise English image-generation prompt (max 60 words) describing a single vivid cinematic frame for a vertical animated short. '
+                              'Describe the exact moment, setting, lighting, camera angle and the character action. No text in the image. Output only the prompt.',
+                              'Arabic sentence: ' + req.text + (('\nStory context: ' + req.context) if req.context else ''), 300, 0.6).strip().strip('"')
+        except Exception:  # noqa: BLE001
+            prompt = 'a dramatic scene: ' + req.text
+    full = prompt + '. Style: ' + style
+    errs = []
+    for fn in (lambda: _img_gemini(full), lambda: _img_pollinations(full, req.seed or int(time.time()) % 100000)):
+        try:
+            img, prov = fn()
+            return {'ok': True, 'image': img, 'provider': prov, 'prompt': prompt}
+        except Exception as e:  # noqa: BLE001
+            errs.append(str(e)[:140])
+    raise HTTPException(502, 'تعذّر توليد الصورة: ' + ' | '.join(errs))
+
+
 @app.get('/')
 def home():
     return FileResponse(FRONTEND / 'index.html', headers={'Cache-Control': 'no-cache'})

@@ -36,7 +36,7 @@ function renderAnimScene() {
   if (!s) { box.innerHTML = '<p class="hint">لا يوجد مقطع محدد.</p>'; return; }
   const sc = s.sc || (s.sc = { body: 'narrator', big: '', env: 'dark', card: '', cardDesc: '', cardText: '', actors: [] }), opt = (o, v) => Object.entries(o).map(([k, l]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${l}</option>`).join('');
   const FX = { none: 'بلا', snow: 'ثلج', rain: 'مطر', embers: 'جمر', stars: 'نجوم' }, CAM = { in: 'تقريب بطيء', out: 'ابتعاد بطيء' };
-  const BODY = { narrator: 'الراوي (الشخصية الأساسية)', world: 'مشهد حركي (عالم + أفعال)', actors: 'مشهد ثابت بشخصيات', card: 'بطاقة ورقية', none: 'خلفية فقط' };
+  const BODY = { narrator: 'الراوي (الشخصية الأساسية)', world: 'مشهد حركي (عالم + أفعال)', actors: 'مشهد ثابت بشخصيات', card: 'بطاقة ورقية', none: 'خلفية فقط', image: 'صورة مولّدة بالذكاء الاصطناعي' };
   box.innerHTML = `<label>نوع المشهد <select data-k="body">${opt(BODY, sc.body)}</select></label><label>العنوان الكبير (كلمة أو رقم) <input type="text" data-k="big" maxlength="40" value="${esc2(sc.big || '')}"></label>` +
     `<label>اللقطة <select data-k="shot">${opt(Anim.SHOTS, sc.shot || 'mid')}</select></label><label class="chk"><input type="checkbox" data-bk="hook" ${sc.hook ? 'checked' : ''}> هذا مقطع الهوك (عنوان أصفر في البداية)</label><label class="chk"><input type="checkbox" data-bk="end" ${sc.end ? 'checked' : ''}> مقطع ختامي («تابع الجزء التالي»)</label>` +
     `<div class="card"><b>إنفوغرافيك (رقم/زمن/حرارة…)</b><label>النوع <select data-ik="kind"><option value="">بلا</option>${Object.entries(World.KINDS).map(([k, l]) => `<option value="${k}" ${sc.info && sc.info.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>القيمة <input type="text" data-ik="value" maxlength="30" value="${esc2(sc.info ? sc.info.value : '')}"></label><label>نص تحت الرسم <input type="text" data-ik="label" maxlength="30" value="${esc2(sc.info ? sc.info.label : '')}"></label><label>أرقام (للأعمدة/المنحنى، مفصولة بفاصلة) <input type="text" data-ik="data" value="${esc2(sc.info ? (sc.info.data || []).join(',') : '')}"></label><label>بنود القائمة (مفصولة بفاصلة) <input type="text" data-ik="items" value="${esc2(sc.info ? (sc.info.items || []).join('،') : '')}"></label></div>` +
@@ -54,6 +54,12 @@ function renderAnimScene() {
     const wc = document.createElement('div'); wc.className = 'card'; wc.innerHTML = '<b>عناصر العالم</b>' + (sc.objs || []).map((o, i) => `<div class="arow" data-oi="${i}"><select data-of="t">${opt(Objs.LABEL, o.t)}</select><input type="number" data-of="ahead" value="${o.ahead != null ? o.ahead : 500}" step="100" title="المسافة أمام الشخصية"><button type="button" data-odel class="btnlink"><svg class="ic"><use href="#i-trash"/></svg></button></div>`).join('') + '<div class="steps"><button type="button" data-oadd>+ عنصر</button></div>' +
       '<b>الأفعال بالترتيب</b>' + (sc.beats || []).map((b, i) => `<div class="arow" data-bi="${i}"><select data-bf="do">${opt(Sim.ACTIONS, b.do)}</select><select data-bf="obj">${oOpt(b.obj || '')}</select><input type="number" data-bf="by" placeholder="مسافة" value="${b.by != null ? b.by : ''}" step="100"><select data-bf="shot"><option value="">لقطة تلقائية</option><option value="insert" ${b.shot === 'insert' ? 'selected' : ''}>تقريب على الفعل</option><option value="wide" ${b.shot === 'wide' ? 'selected' : ''}>عام</option><option value="close" ${b.shot === 'close' ? 'selected' : ''}>قريب</option></select><button type="button" data-bdel class="btnlink"><svg class="ic"><use href="#i-trash"/></svg></button></div>`).join('') + '<div class="steps"><button type="button" data-badd class="primary">+ فعل</button></div>';
     box.append(wc);
+  }
+  { const ic = document.createElement('div'); ic.className = 'card'; ic.innerHTML = `<b>صورة المشهد بالذكاء الاصطناعي</b><label>أسلوب الرسم (يُطبَّق على كل المشاهد) <input type="text" data-imgstyle maxlength="300" value="${esc2(Anim.ensure().imgStyle || '')}" placeholder="مثلاً: كرتون ثنائي الأبعاد مرسوم، إضاءة سينمائية، شخصية سوداء الرأس بنظارة دائرية"></label><label>وصف المشهد بالإنجليزية (اختياري، يُولَّد تلقائياً) <textarea data-imgprompt rows="2" maxlength="900">${esc2(sc.imgPrompt || '')}</textarea></label><div class="steps"><button type="button" data-imggen class="primary"><svg class="ic"><use href="#i-spark"/></svg> ${sc.img ? 'أعد توليد الصورة' : 'ولّد صورة هذا المقطع'}</button>${sc.img ? '<button type="button" data-imgclr>رجوع للرسم البرمجي</button>' : ''}</div>${sc.img ? '<img alt="" style="width:100%;max-height:220px;object-fit:contain;border-radius:10px" src="' + sc.img + '">' : ''}`; box.append(ic);
+    ic.querySelector('[data-imgstyle]').oninput = e => { Anim.ensure().imgStyle = e.target.value; touch(true); };
+    ic.querySelector('[data-imgprompt]').oninput = e => { sc.imgPrompt = e.target.value; touch(true); };
+    ic.querySelector('[data-imggen]').onclick = async e => { e.target.disabled = true; setStatus('جارٍ توليد الصورة… (قد تأخذ حتى دقيقة)'); try { await genImage(s); renderAnimScene(); Anim.set(s); setStatus('تم توليد صورة المقطع'); } catch (er) { setStatus(er.message); } finally { e.target.disabled = false; } };
+    const cb = ic.querySelector('[data-imgclr]'); if (cb) cb.onclick = () => { sc.img = ''; if (sc.body === 'image') sc.body = (sc.beats && sc.beats.length) ? 'world' : 'actors'; renderAnimScene(); touch(true); Anim.set(s); };
   }
   const redo = () => { touch(true); Anim.set(s); };
   box.oninput = box.onchange = e => {
@@ -82,6 +88,18 @@ bind('anCardFile', async el => { const f = el.files[0]; el.value = ''; const s =
 bind('anOn', el => { Anim.ensure().on = el.checked; touch(true); Anim.set(segs()[selSeg]); if (el.checked) Anim.preload(); }, 'change');
 bind('anBadge', el => { Anim.ensure().badge = el.value; touch(true); });
 
+async function genImage(seg) {
+  const sc = seg.sc || (seg.sc = {}), bi = (P.script && P.script.bible) || {}, ctxt = [bi.logline, bi.setting].filter(Boolean).join(' | ').slice(0, 500);
+  const r = await apiPost('/api/anim/image', { text: seg.text.slice(0, 500), style: Anim.ensure().imgStyle || '', context: ctxt, prompt: sc.imgPrompt || '' });
+  sc.img = r.image; sc.imgPrompt = r.prompt || sc.imgPrompt || ''; sc.imgProvider = r.provider; sc.body = 'image'; await Anim.preload(); touch(true);
+}
+let genAll = false;
+async function genAllImages(btn) {
+  if (genAll) { genAll = false; return; } genAll = true; const L = segs(); let ok = 0, fail = 0; btn.textContent = 'إيقاف التوليد';
+  for (let i = 0; i < L.length && genAll; i++) { if (L[i].sc && L[i].sc.img) continue; setStatus(`توليد صورة المقطع ${i + 1}/${L.length}…`); try { await genImage(L[i]); ok++; if (selSeg === i) { renderAnimScene(); Anim.set(L[i]); } } catch (e) { fail++; setStatus('المقطع ' + (i + 1) + ': ' + e.message); if (fail >= 2) break; } }
+  genAll = false; btn.textContent = 'ولّد صور كل المشاهد'; setStatus(`انتهى: ${ok} صورة${fail ? '، وتعذّر ' + fail : ''}`); renderAnimScene();
+}
+(() => { const pb = document.getElementById('anPlan'); if (!pb || document.getElementById('anGenAll')) return; const b = document.createElement('button'); b.type = 'button'; b.id = 'anGenAll'; b.textContent = 'ولّد صور كل المشاهد'; b.className = pb.className.replace('primary', '').trim(); b.onclick = () => genAllImages(b); pb.after(b); })();
 let planning = false;
 async function planScenes(manual) {
   const list = segs(); if (!list.length || planning) return; planning = true; const btn = $('anPlan'); btn.disabled = true; const an = Anim.ensure(); an.on = true; $('anOn').checked = true; if (manual) setStatus('جارٍ تحليل المشاهد والشخصيات…');

@@ -73,9 +73,18 @@ const Anim = (() => {
     if (!e) { e = { im: new Image(), ok: false, p: null }; const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); e.p = new Promise(r => { e.im.onload = () => { e.ok = true; r(); }; e.im.onerror = () => r(); }); e.im.src = url; imgs.set(svg, e); }
     return e.ok ? e.im : null;
   }
-  const preload = () => { const L = []; ensure().actors.forEach(a => { img(a.svg); L.push(imgs.get(a.svg).p); }); Object.keys(ICONS).forEach(k => { const v = iconSVG(k); img(v); L.push(imgs.get(v).p); }); segs().forEach(s => { if (s.sc && s.sc.card) { img(s.sc.card); L.push(imgs.get(s.sc.card).p); } }); return Promise.all(L); };
+  const preload = () => { const L = []; ensure().actors.forEach(a => { img(a.svg); L.push(imgs.get(a.svg).p); }); Object.keys(ICONS).forEach(k => { const v = iconSVG(k); img(v); L.push(imgs.get(v).p); }); segs().forEach(s => { if (s.sc && s.sc.img) { photo(s.sc.img); const e = photos.get(s.sc.img); if (e) L.push(e.p); } if (s.sc && s.sc.card) { img(s.sc.card); L.push(imgs.get(s.sc.card).p); } }); return Promise.all(L); };
 
   const covering = () => !!(P.anim && P.anim.on && cur && cur.body !== 'narrator' && cur.body);
+  const photos = new Map();
+  function photo(src) { if (!src) return null; let e = photos.get(src); if (!e) { e = { im: new Image(), ok: false, p: null }; e.p = new Promise(r => { e.im.onload = () => { e.ok = true; r(); }; e.im.onerror = () => r(); }); e.im.src = src; photos.set(src, e); } return e.ok ? e.im : null; }
+  const FOC = [[.5, .5, 1.04], [.3, .4, 1.55], [.7, .58, 1.3], [.5, .32, 1.95], [.45, .6, 1.12]];
+  function drawPhoto(ctx, W, H, age) {   // صورة مولّدة: تقريب وتحريك بين نقاط تركيز مع «قطع» كل ~2.4ث
+    const im = photo(cur.img); if (!im) { ctx.fillStyle = '#101216'; ctx.fillRect(0, 0, W, H); return; }
+    const cyc = 2.4, n = Math.floor(age / cyc), loc = age - n * cyc, f = FOC[(n + (cur.shot === 'close' ? 1 : 0)) % FOC.length], zoom = f[2] * (1 + .07 * loc / cyc) * (1 + .08 * (1 - ease(loc / .25)) * (n > 0 ? 1 : 0));
+    const iw = im.naturalWidth, ih = im.naturalHeight, s0 = Math.max(W / iw, H / ih), sc = s0 * zoom; let x = W / 2 - f[0] * iw * sc, y = H / 2 - f[1] * ih * sc; x = Math.min(0, Math.max(W - iw * sc, x)); y = Math.min(0, Math.max(H - ih * sc, y));
+    ctx.drawImage(im, x, y, iw * sc, ih * sc);
+  }
   let curPlan = null;
   function set(seg) {
     cur = seg && seg.sc && P.anim && P.anim.on ? seg.sc : null; t0 = performance.now(); curPlan = null;
@@ -162,7 +171,8 @@ const Anim = (() => {
     if (covering()) {
       const sh = shotAt(age), gy = H * World.GY, z = (1 + .05 * Math.min(1, age / 6)) * (cur.cam === 'out' ? 1.05 - .05 * Math.min(1, age / 6) : 1) * (1 + .1 * (1 - sh.pop));
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip(); ctx.translate(W / 2, H * .6); ctx.scale(z, z); ctx.translate(-W / 2, -H * .6);
-      if (cur.body === 'world') { if (curPlan) { Stage.draw(ctx, W, H, Wp, ox, age, cur, Sim.at(curPlan, age), sh.name); drawFx(ctx, W, H, age); } ctx.restore(); ctx.save(); ctx.translate(ox, 0); if (cur.info) World.info(ctx, Wp, H, cur.info, age, Wp / 2, H * .3, .5); ctx.restore(); World.vignette(ctx, W, H); World.addGrain(ctx, W, H, age); if (age < .14) { ctx.fillStyle = `rgba(255,255,255,${.55 * (1 - age / .14)})`; ctx.fillRect(0, 0, W, H); } }
+      if (cur.body === 'image') { drawPhoto(ctx, W, H, age); drawFx(ctx, W, H, age); ctx.restore(); World.vignette(ctx, W, H); World.addGrain(ctx, W, H, age); if (cur.info) { ctx.save(); ctx.translate(ox, 0); World.info(ctx, Wp, H, cur.info, age, Wp / 2, H * .3, .5); ctx.restore(); } if (age < .14) { ctx.fillStyle = `rgba(255,255,255,${.55 * (1 - age / .14)})`; ctx.fillRect(0, 0, W, H); } }
+      else if (cur.body === 'world') { if (curPlan) { Stage.draw(ctx, W, H, Wp, ox, age, cur, Sim.at(curPlan, age), sh.name); drawFx(ctx, W, H, age); } ctx.restore(); ctx.save(); ctx.translate(ox, 0); if (cur.info) World.info(ctx, Wp, H, cur.info, age, Wp / 2, H * .3, .5); ctx.restore(); World.vignette(ctx, W, H); World.addGrain(ctx, W, H, age); if (age < .14) { ctx.fillStyle = `rgba(255,255,255,${.55 * (1 - age / .14)})`; ctx.fillRect(0, 0, W, H); } }
       else {
       World.bg(ctx, W, H, cur.env, age, (cur.cam === 'out' ? -1 : 1) * age * 14);
       drawFx(ctx, W, H, age); ctx.translate(ox, 0);
@@ -212,7 +222,7 @@ const Anim = (() => {
     an.actors = keep.concat((plan.actors || []).filter(a => !keep.some(k => k.id === a.id)).map(a => ({ id: a.id, name: a.name, jacket: a.jacket, pants: a.pants, hat: a.hat, skin: a.skin, svg: actorSVG(a) })));
     segs().forEach((s, i) => { if (only && !only.has(i)) return; const sc = (plan.scenes || [])[i]; if (!sc) return;
       const inf = sc.info && sc.info.kind ? { kind: String(sc.info.kind), value: String(sc.info.value == null ? '' : sc.info.value), label: String(sc.info.label || ''), data: Array.isArray(sc.info.data) ? sc.info.data : [], items: Array.isArray(sc.info.items) ? sc.info.items : [] } : null;
-      s.sc = { objs: Array.isArray(sc.objs) ? sc.objs : [], beats: Array.isArray(sc.beats) ? sc.beats : [], body: sc.body || 'actors', big: sc.big || '', hook: !!sc.hook, end: !!sc.end, shot: sc.shot || 'mid', info: inf, env: sc.env || 'dark', fx: sc.fx || 'none', props: sc.props || [], cam: sc.cam || (i % 2 ? 'out' : 'in'), card: s.sc && s.sc.card && !sc.card ? s.sc.card : '', cardDesc: sc.card || '', cardText: sc.cardText || '', actors: (sc.actors || []).filter(x => an.actors.some(a => a.id === x.id)) }; });
+      s.sc = { img: s.sc && s.sc.img && sc.body !== 'world' ? s.sc.img : (s.sc && s.sc.img && !only ? '' : (s.sc && s.sc.img) || ''), imgPrompt: (s.sc && s.sc.imgPrompt) || '', objs: Array.isArray(sc.objs) ? sc.objs : [], beats: Array.isArray(sc.beats) ? sc.beats : [], body: sc.body || 'actors', big: sc.big || '', hook: !!sc.hook, end: !!sc.end, shot: sc.shot || 'mid', info: inf, env: sc.env || 'dark', fx: sc.fx || 'none', props: sc.props || [], cam: sc.cam || (i % 2 ? 'out' : 'in'), card: s.sc && s.sc.card && !sc.card ? s.sc.card : '', cardDesc: sc.card || '', cardText: sc.cardText || '', actors: (sc.actors || []).filter(x => an.actors.some(a => a.id === x.id)) }; });
   }
   // مشاهد ناقصة (مقاطع جديدة أو قصة مُدخلة للتو): خطة محلية فورية حتى لا يظهر الراوي أبداً في نوع الأنيميشن
   function ensureScenes() {
